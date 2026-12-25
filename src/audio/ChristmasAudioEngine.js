@@ -1,3 +1,15 @@
+import defaultAudioUrl from '../assets/audio/all-i-want-for-christmas-is-you.mp3?url';
+
+const DEFAULT_TRACK_ID = 'all-i-want';
+
+const BUILTIN_AUDIO_TRACKS = {
+  'all-i-want': {
+    name: 'All I Want for Christmas Is You',
+    url: defaultAudioUrl,
+    fallbackDurationSec: 25
+  }
+};
+
 const NOTE_FREQ = {
   REST: 0,
   C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0, Bb3: 233.08, B3: 246.94,
@@ -81,6 +93,7 @@ const ARRANGEMENTS = {
 };
 
 const TRACK_LABELS = {
+  'all-i-want': 'All I Want for Christmas Is You',
   'we-wish': 'We Wish You a Merry Christmas',
   'jingle-bells': 'Jingle Bells',
   'silent-night': 'Silent Night'
@@ -129,22 +142,72 @@ export class ChristmasAudioEngine {
     this.ctx = null;
     this.masterGain = null;
     this.fadeGain = null;
+    this.synthBus = null;
     this.reverbGain = null;
     this.convolver = null;
     this.mediaDest = null;
 
     this.volume = 0.75;
-    this.selectedTrack = 'we-wish'; // 'we-wish' | 'jingle-bells' | 'silent-night' | 'custom'
+    this.selectedTrack = DEFAULT_TRACK_ID; // 'all-i-want' | 'we-wish' | 'jingle-bells' | 'silent-night' | 'custom'
     this.customBuffer = null;
     this.customName = '';
     this.trackStartSec = 0;
     this.customStartSec = 0;
+
+    this._builtinBuffers = new Map();
+    this._builtinRawPromises = new Map();
+    this._builtinDecodePromises = new Map();
+    this._playToken = 0;
 
     this.isPlaying = false;
     this.customSource = null;
     this._schedulerTimer = null;
     this._nextNoteTime = 0;
     this._eventIndex = 0;
+  }
+
+  preloadDefaultTrack() {
+    this._fetchBuiltinRaw(DEFAULT_TRACK_ID).catch(() => {
+      // retry on playback
+    });
+  }
+
+  _fetchBuiltinRaw(trackId) {
+    const track = BUILTIN_AUDIO_TRACKS[trackId];
+    if (!track) return Promise.resolve(null);
+    if (!this._builtinRawPromises.has(trackId)) {
+      const promise = fetch(track.url)
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.arrayBuffer();
+        })
+        .catch((err) => {
+          this._builtinRawPromises.delete(trackId);
+          throw err;
+        });
+      this._builtinRawPromises.set(trackId, promise);
+    }
+    return this._builtinRawPromises.get(trackId);
+  }
+
+  async _loadBuiltinBuffer(trackId, decodeCtx) {
+    if (this._builtinBuffers.has(trackId)) {
+      return this._builtinBuffers.get(trackId);
+    }
+    if (!BUILTIN_AUDIO_TRACKS[trackId]) return null;
+    if (!this._builtinDecodePromises.has(trackId)) {
+      const promise = (async () => {
+        const raw = await this._fetchBuiltinRaw(trackId);
+        const ctx = decodeCtx || this._ensureContext();
+        const decoded = await ctx.decodeAudioData(raw.slice(0));
+        this._builtinBuffers.set(trackId, decoded);
+        return decoded;
+      })().finally(() => {
+        this._builtinDecodePromises.delete(trackId);
+      });
+      this._builtinDecodePromises.set(trackId, promise);
+    }
+    return this._builtinDecodePromises.get(trackId);
   }
 
   _ensureContext() {
@@ -155,6 +218,9 @@ export class ChristmasAudioEngine {
     this.fadeGain = this.ctx.createGain();
     this.fadeGain.gain.value = 1;
 
+    this.synthBus = this.ctx.createGain();
+    this.synthBus.gain.value = 1;
+
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = this.volume;
 
@@ -163,11 +229,12 @@ export class ChristmasAudioEngine {
     this.reverbGain = this.ctx.createGain();
     this.reverbGain.gain.value = 0.34;
 
-    this.fadeGain.connect(this.masterGain);
-    this.fadeGain.connect(this.convolver);
+    this.synthBus.connect(this.fadeGain);
+    this.synthBus.connect(this.convolver);
     this.convolver.connect(this.reverbGain);
-    this.reverbGain.connect(this.masterGain);
+    this.reverbGain.connect(this.fadeGain);
 
+    this.fadeGain.connect(this.masterGain);
     this.masterGain.connect(this.ctx.destination);
     this.mediaDest = this.ctx.createMediaStreamDestination();
     this.masterGain.connect(this.mediaDest);
@@ -197,6 +264,20 @@ export class ChristmasAudioEngine {
       return {
         id: 'custom',
         name: this.customName || '自定义音乐',
+        durationSec,
+        maxStartSec,
+        startSec
+      };
+    }
+    const builtinAudio = BUILTIN_AUDIO_TRACKS[this.selectedTrack];
+    if (builtinAudio) {
+      const decoded = this._builtinBuffers.get(this.selectedTrack);
+      const durationSec = Math.max(1, decoded ? decoded.duration : builtinAudio.fallbackDurationSec);
+      const maxStartSec = Math.max(0, Math.floor((durationSec - 1) * 2) / 2);
+      const startSec = Math.min(this.trackStartSec, maxStartSec);
+      return {
+        id: this.selectedTrack,
+        name: builtinAudio.name,
         durationSec,
         maxStartSec,
         startSec
@@ -262,7 +343,7 @@ export class ChristmasAudioEngine {
     this.trackStartSec = 0;
     this.customStartSec = 0;
     if (this.selectedTrack === 'custom') {
-      this.selectedTrack = 'we-wish';
+      this.selectedTrack = DEFAULT_TRACK_ID;
       if (this.isPlaying) {
         this.stop();
         this.play();
@@ -293,8 +374,8 @@ export class ChristmasAudioEngine {
     g2.gain.linearRampToValueAtTime(velocity * 0.22, startTime + 0.012);
     g2.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.25, durationSec * 0.9));
 
-    osc1.connect(g1).connect(this.fadeGain);
-    osc2.connect(g2).connect(this.fadeGain);
+    osc1.connect(g1).connect(this.synthBus);
+    osc2.connect(g2).connect(this.synthBus);
 
     osc1.start(startTime);
     osc2.start(startTime);
@@ -317,7 +398,7 @@ export class ChristmasAudioEngine {
       g.gain.linearRampToValueAtTime(0.068, startTime + 0.09);
       g.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(1.2, durationSec * 2.2));
 
-      osc.connect(g).connect(this.fadeGain);
+      osc.connect(g).connect(this.synthBus);
       osc.start(startTime);
       osc.stop(startTime + Math.max(1.3, durationSec * 2.3));
     });
@@ -348,8 +429,18 @@ export class ChristmasAudioEngine {
   }
 
   async play({ forRecording = false, durationSec = 15.0 } = {}) {
+    const token = ++this._playToken;
     await this.unlock();
-    this.stop();
+    this._stopNodes();
+
+    let activeBuffer = null;
+    if (this.selectedTrack === 'custom' && this.customBuffer) {
+      activeBuffer = this.customBuffer;
+    } else if (BUILTIN_AUDIO_TRACKS[this.selectedTrack]) {
+      activeBuffer = await this._loadBuiltinBuffer(this.selectedTrack, this.ctx);
+    }
+
+    if (token !== this._playToken) return;
 
     const now = this.ctx.currentTime;
     this.fadeGain.gain.cancelScheduledValues(now);
@@ -366,12 +457,12 @@ export class ChristmasAudioEngine {
     }
 
     this.isPlaying = true;
-    if (this.selectedTrack === 'custom' && this.customBuffer) {
+    if (activeBuffer) {
       const src = this.ctx.createBufferSource();
-      src.buffer = this.customBuffer;
+      src.buffer = activeBuffer;
       src.loop = true;
       src.connect(this.fadeGain);
-      const offset = Math.min(this.customStartSec, Math.max(0, this.customBuffer.duration - 0.5));
+      const offset = Math.min(this.trackStartSec, Math.max(0, activeBuffer.duration - 0.5));
       src.start(now, offset);
       this.customSource = src;
     } else {
@@ -379,7 +470,7 @@ export class ChristmasAudioEngine {
     }
   }
 
-  stop() {
+  _stopNodes() {
     this.isPlaying = false;
     if (this._schedulerTimer) {
       clearInterval(this._schedulerTimer);
@@ -394,6 +485,11 @@ export class ChristmasAudioEngine {
       this.customSource.disconnect();
       this.customSource = null;
     }
+  }
+
+  stop() {
+    this._playToken += 1;
+    this._stopNodes();
   }
 
   getRecordingAudioTrack() {
@@ -423,25 +519,35 @@ export class ChristmasAudioEngine {
     const masterGain = offlineCtx.createGain();
     masterGain.gain.value = this.volume;
 
-    const convolver = offlineCtx.createConvolver();
-    convolver.buffer = createReverbImpulse(offlineCtx, 2.1, 2.8);
-    const reverbGain = offlineCtx.createGain();
-    reverbGain.gain.value = 0.34;
-
     fadeGain.connect(masterGain);
-    fadeGain.connect(convolver);
-    convolver.connect(reverbGain);
-    reverbGain.connect(masterGain);
     masterGain.connect(offlineCtx.destination);
 
+    let activeBuffer = null;
     if (this.selectedTrack === 'custom' && this.customBuffer) {
+      activeBuffer = this.customBuffer;
+    } else if (BUILTIN_AUDIO_TRACKS[this.selectedTrack]) {
+      activeBuffer = await this._loadBuiltinBuffer(this.selectedTrack, offlineCtx);
+    }
+
+    if (activeBuffer) {
       const src = offlineCtx.createBufferSource();
-      src.buffer = this.customBuffer;
+      src.buffer = activeBuffer;
       src.loop = true;
       src.connect(fadeGain);
-      const offset = Math.min(this.customStartSec, Math.max(0, this.customBuffer.duration - 0.5));
+      const offset = Math.min(this.trackStartSec, Math.max(0, activeBuffer.duration - 0.5));
       src.start(0, offset);
     } else {
+      const synthBus = offlineCtx.createGain();
+      const convolver = offlineCtx.createConvolver();
+      convolver.buffer = createReverbImpulse(offlineCtx, 2.1, 2.8);
+      const reverbGain = offlineCtx.createGain();
+      reverbGain.gain.value = 0.34;
+
+      synthBus.connect(fadeGain);
+      synthBus.connect(convolver);
+      convolver.connect(reverbGain);
+      reverbGain.connect(fadeGain);
+
       const arrangement = ARRANGEMENTS[this.selectedTrack] || ARRANGEMENTS['we-wish'];
       const secPerBeat = 60 / arrangement.bpm;
       const { eventIndex } = findArrangementStart(arrangement, this.trackStartSec);
@@ -469,8 +575,8 @@ export class ChristmasAudioEngine {
           g2.gain.linearRampToValueAtTime(0.24 * 0.22, t + 0.012);
           g2.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, dur * 0.9));
 
-          osc1.connect(g1).connect(fadeGain);
-          osc2.connect(g2).connect(fadeGain);
+          osc1.connect(g1).connect(synthBus);
+          osc2.connect(g2).connect(synthBus);
           osc1.start(t);
           osc2.start(t);
           osc1.stop(t + Math.max(0.5, dur * 2.0));
@@ -487,7 +593,7 @@ export class ChristmasAudioEngine {
             g.gain.setValueAtTime(0.0001, t);
             g.gain.linearRampToValueAtTime(0.068, t + 0.09);
             g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(1.2, dur * 2.2));
-            osc.connect(g).connect(fadeGain);
+            osc.connect(g).connect(synthBus);
             osc.start(t);
             osc.stop(t + Math.max(1.3, dur * 2.3));
           });

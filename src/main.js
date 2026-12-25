@@ -24,6 +24,7 @@ const store = new AppStore({
 
 const toast = new Toast(document.getElementById('toast-container'));
 const audioEngine = new ChristmasAudioEngine();
+audioEngine.preloadDefaultTrack();
 
 const stageCanvas = document.getElementById('stage-canvas');
 const compositorPreviewCanvas = document.getElementById('compositor-preview-canvas');
