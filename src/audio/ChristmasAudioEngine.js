@@ -1,0 +1,331 @@
+const NOTE_FREQ = {
+  REST: 0,
+  C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196.0, A3: 220.0, Bb3: 233.08, B3: 246.94,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, Fs4: 369.99, G4: 392.0, A4: 440.0, Bb4: 466.16, B4: 493.88,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, Fs5: 739.99, G5: 783.99, A5: 880.0, B5: 987.77,
+  C6: 1046.5
+};
+
+// Each event: [note, beats, chordNotes[]]
+const ARRANGEMENTS = {
+  'we-wish': {
+    bpm: 132,
+    events: [
+      ['G4', 1, ['C3', 'G3', 'E4']],
+      ['C5', 1, ['C3', 'G3']], ['C5', 0.5], ['D5', 0.5], ['C5', 0.5], ['B4', 0.5],
+      ['A4', 1, ['F3', 'C4']], ['A4', 1], ['A4', 1],
+      ['D5', 1, ['G3', 'B3']], ['D5', 0.5], ['E5', 0.5], ['D5', 0.5], ['C5', 0.5],
+      ['B4', 1, ['E3', 'G3']], ['G4', 1], ['G4', 1],
+      ['E5', 1, ['A3', 'C4']], ['E5', 0.5], ['F5', 0.5], ['E5', 0.5], ['D5', 0.5],
+      ['C5', 1, ['F3', 'A3']], ['A4', 1], ['G4', 0.5], ['G4', 0.5],
+      ['A4', 1, ['D3', 'F3']], ['D5', 1, ['G3', 'B3']], ['B4', 1],
+      ['C5', 2, ['C3', 'E3', 'G3']], ['G4', 1],
+      ['C5', 1, ['C3', 'G3']], ['C5', 1], ['C5', 1],
+      ['B4', 2, ['G3', 'B3']], ['B4', 1],
+      ['C5', 1, ['A3', 'C4']], ['B4', 1], ['A4', 1],
+      ['G4', 2, ['E3', 'G3']], ['D5', 1],
+      ['E5', 1, ['C3', 'G3']], ['D5', 0.5], ['D5', 0.5], ['C5', 0.5], ['C5', 0.5],
+      ['G5', 1, ['G3', 'B3']], ['G4', 1], ['G4', 0.5], ['G4', 0.5],
+      ['A4', 1, ['F3', 'A3']], ['D5', 1, ['G3', 'B3']], ['B4', 1],
+      ['C5', 3, ['C3', 'E3', 'G3', 'C4']]
+    ]
+  },
+  'jingle-bells': {
+    bpm: 138,
+    events: [
+      ['E5', 1, ['C3', 'G3']], ['E5', 1], ['E5', 2, ['E3', 'G3']],
+      ['E5', 1, ['C3', 'G3']], ['E5', 1], ['E5', 2, ['E3', 'G3']],
+      ['E5', 1, ['C3', 'G3']], ['G5', 1], ['C5', 1.5], ['D5', 0.5],
+      ['E5', 4, ['C3', 'E3', 'G3']],
+      ['F5', 1, ['F3', 'A3']], ['F5', 1], ['F5', 1.5], ['F5', 0.5],
+      ['F5', 1, ['C3', 'G3']], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
+      ['E5', 1, ['D3', 'A3']], ['D5', 1], ['D5', 1], ['E5', 1],
+      ['D5', 2, ['G3', 'B3']], ['G5', 2, ['G3', 'B3']],
+      ['E5', 1, ['C3', 'G3']], ['E5', 1], ['E5', 2, ['E3', 'G3']],
+      ['E5', 1, ['C3', 'G3']], ['E5', 1], ['E5', 2, ['E3', 'G3']],
+      ['E5', 1, ['C3', 'G3']], ['G5', 1], ['C5', 1.5], ['D5', 0.5],
+      ['E5', 4, ['C3', 'E3', 'G3']],
+      ['F5', 1, ['F3', 'A3']], ['F5', 1], ['F5', 1.5], ['F5', 0.5],
+      ['F5', 1, ['C3', 'G3']], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
+      ['G5', 1, ['G3', 'B3']], ['G5', 1], ['F5', 1], ['D5', 1],
+      ['C5', 4, ['C3', 'E3', 'G3', 'C4']]
+    ]
+  },
+  'silent-night': {
+    bpm: 88,
+    events: [
+      ['G4', 1.5, ['C3', 'E3', 'G3']], ['A4', 0.5], ['G4', 1],
+      ['E4', 3, ['C3', 'G3']],
+      ['G4', 1.5, ['C3', 'E3', 'G3']], ['A4', 0.5], ['G4', 1],
+      ['E4', 3, ['C3', 'G3']],
+      ['D5', 2, ['G3', 'B3']], ['D5', 1],
+      ['B4', 3, ['G3', 'D4']],
+      ['C5', 2, ['C3', 'E3', 'G3']], ['C5', 1],
+      ['G4', 3, ['C3', 'E3']],
+      ['A4', 2, ['F3', 'C4']], ['A4', 1],
+      ['C5', 1.5, ['F3', 'A3']], ['B4', 0.5], ['A4', 1],
+      ['G4', 1.5, ['C3', 'E3', 'G3']], ['A4', 0.5], ['G4', 1],
+      ['E4', 3, ['C3', 'G3']],
+      ['A4', 2, ['F3', 'C4']], ['A4', 1],
+      ['C5', 1.5, ['F3', 'A3']], ['B4', 0.5], ['A4', 1],
+      ['G4', 1.5, ['C3', 'E3', 'G3']], ['A4', 0.5], ['G4', 1],
+      ['E4', 3, ['C3', 'G3']],
+      ['D5', 2, ['G3', 'B3']], ['D5', 1],
+      ['F5', 1.5, ['G3', 'B3']], ['D5', 0.5], ['B4', 1],
+      ['C5', 3, ['C3', 'E3', 'G3']], ['E5', 3, ['C3', 'G3']],
+      ['C5', 1.5, ['C3', 'G3']], ['G4', 0.5], ['E4', 1],
+      ['G4', 1.5, ['G3', 'B3']], ['F4', 0.5], ['D4', 1],
+      ['C4', 4, ['C3', 'E3', 'G3', 'C4']]
+    ]
+  }
+};
+
+function createReverbImpulse(ctx, seconds = 2.2, decay = 2.6) {
+  const rate = ctx.sampleRate;
+  const length = Math.floor(rate * seconds);
+  const buffer = ctx.createBuffer(2, length, rate);
+  for (let ch = 0; ch < 2; ch += 1) {
+    const data = buffer.getChannelData(ch);
+    for (let i = 0; i < length; i += 1) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+    }
+  }
+  return buffer;
+}
+
+export class ChristmasAudioEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.fadeGain = null;
+    this.reverbGain = null;
+    this.convolver = null;
+    this.mediaDest = null;
+
+    this.volume = 0.75;
+    this.selectedTrack = 'we-wish'; // 'we-wish' | 'jingle-bells' | 'silent-night' | 'custom'
+    this.customBuffer = null;
+    this.customName = '';
+    this.customStartSec = 0;
+
+    this.isPlaying = false;
+    this.customSource = null;
+    this._schedulerTimer = null;
+    this._nextNoteTime = 0;
+    this._eventIndex = 0;
+  }
+
+  _ensureContext() {
+    if (this.ctx) return this.ctx;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.ctx = new AudioCtx();
+
+    this.fadeGain = this.ctx.createGain();
+    this.fadeGain.gain.value = 1;
+
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this.volume;
+
+    this.convolver = this.ctx.createConvolver();
+    this.convolver.buffer = createReverbImpulse(this.ctx, 2.1, 2.8);
+    this.reverbGain = this.ctx.createGain();
+    this.reverbGain.gain.value = 0.34;
+
+    this.fadeGain.connect(this.masterGain);
+    this.fadeGain.connect(this.convolver);
+    this.convolver.connect(this.reverbGain);
+    this.reverbGain.connect(this.masterGain);
+
+    this.masterGain.connect(this.ctx.destination);
+    this.mediaDest = this.ctx.createMediaStreamDestination();
+    this.masterGain.connect(this.mediaDest);
+
+    return this.ctx;
+  }
+
+  async unlock() {
+    const ctx = this._ensureContext();
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+  }
+
+  setVolume(val) {
+    this.volume = Math.max(0, Math.min(1, Number(val)));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.04);
+    }
+  }
+
+  setTrack(trackId) {
+    const wasPlaying = this.isPlaying;
+    if (trackId === 'custom' && !this.customBuffer) return;
+    this.selectedTrack = trackId;
+    if (wasPlaying) {
+      this.stop();
+      this.play();
+    }
+  }
+
+  setCustomStartSec(sec) {
+    this.customStartSec = Math.max(0, Number(sec) || 0);
+  }
+
+  async loadCustomAudioFile(file) {
+    const ctx = this._ensureContext();
+    const arrayBuffer = await file.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arrayBuffer);
+    this.customBuffer = decoded;
+    this.customName = file.name;
+    this.customStartSec = 0;
+    this.selectedTrack = 'custom';
+    if (this.isPlaying) {
+      this.stop();
+      await this.play();
+    }
+    return { name: this.customName, duration: decoded.duration };
+  }
+
+  clearCustomAudio() {
+    this.customBuffer = null;
+    this.customName = '';
+    this.customStartSec = 0;
+    if (this.selectedTrack === 'custom') {
+      this.selectedTrack = 'we-wish';
+      if (this.isPlaying) {
+        this.stop();
+        this.play();
+      }
+    }
+  }
+
+  _scheduleMusicBoxNote(freq, startTime, durationSec, velocity = 0.24) {
+    if (!freq || !this.ctx) return;
+    const ctx = this.ctx;
+
+    // Warm bell-celesta fundamental + soft crystalline overtone
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, startTime);
+
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+    const g1 = ctx.createGain();
+    g1.gain.setValueAtTime(0.0001, startTime);
+    g1.gain.linearRampToValueAtTime(velocity, startTime + 0.018);
+    g1.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.45, durationSec * 1.9));
+
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, startTime);
+    g2.gain.linearRampToValueAtTime(velocity * 0.22, startTime + 0.012);
+    g2.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(0.25, durationSec * 0.9));
+
+    osc1.connect(g1).connect(this.fadeGain);
+    osc2.connect(g2).connect(this.fadeGain);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + Math.max(0.5, durationSec * 2.0));
+    osc2.stop(startTime + Math.max(0.3, durationSec * 1.0));
+  }
+
+  _schedulePadChord(notes, startTime, durationSec) {
+    if (!notes || !notes.length || !this.ctx) return;
+    const ctx = this.ctx;
+    notes.forEach((n) => {
+      const freq = NOTE_FREQ[n];
+      if (!freq) return;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(0.068, startTime + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(1.2, durationSec * 2.2));
+
+      osc.connect(g).connect(this.fadeGain);
+      osc.start(startTime);
+      osc.stop(startTime + Math.max(1.3, durationSec * 2.3));
+    });
+  }
+
+  _startSynthLoop() {
+    const arrangement = ARRANGEMENTS[this.selectedTrack] || ARRANGEMENTS['we-wish'];
+    const secPerBeat = 60 / arrangement.bpm;
+    this._eventIndex = 0;
+    this._nextNoteTime = this.ctx.currentTime + 0.06;
+
+    const tick = () => {
+      if (!this.isPlaying || this.selectedTrack === 'custom') return;
+      const lookahead = 0.25;
+      while (this._nextNoteTime < this.ctx.currentTime + lookahead) {
+        const [note, beats, chord] = arrangement.events[this._eventIndex];
+        const dur = beats * secPerBeat;
+        this._scheduleMusicBoxNote(NOTE_FREQ[note], this._nextNoteTime, dur, 0.24);
+        if (chord) this._schedulePadChord(chord, this._nextNoteTime, dur);
+        this._nextNoteTime += dur;
+        this._eventIndex = (this._eventIndex + 1) % arrangement.events.length;
+      }
+    };
+
+    tick();
+    this._schedulerTimer = window.setInterval(tick, 60);
+  }
+
+  async play({ forRecording = false, durationSec = 15.0 } = {}) {
+    await this.unlock();
+    this.stop();
+
+    const now = this.ctx.currentTime;
+    this.fadeGain.gain.cancelScheduledValues(now);
+    if (forRecording) {
+      this.fadeGain.gain.setValueAtTime(0.001, now);
+      this.fadeGain.gain.linearRampToValueAtTime(1.0, now + 0.75);
+      if (durationSec > 2.2) {
+        this.fadeGain.gain.setValueAtTime(1.0, now + durationSec - 1.35);
+        this.fadeGain.gain.linearRampToValueAtTime(0.001, now + durationSec);
+      }
+    } else {
+      this.fadeGain.gain.setValueAtTime(0.001, now);
+      this.fadeGain.gain.linearRampToValueAtTime(1.0, now + 0.25);
+    }
+
+    this.isPlaying = true;
+    if (this.selectedTrack === 'custom' && this.customBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.customBuffer;
+      src.loop = true;
+      src.connect(this.fadeGain);
+      const offset = Math.min(this.customStartSec, Math.max(0, this.customBuffer.duration - 0.5));
+      src.start(now, offset);
+      this.customSource = src;
+    } else {
+      this._startSynthLoop();
+    }
+  }
+
+  stop() {
+    this.isPlaying = false;
+    if (this._schedulerTimer) {
+      clearInterval(this._schedulerTimer);
+      this._schedulerTimer = null;
+    }
+    if (this.customSource) {
+      try {
+        this.customSource.stop();
+      } catch {
+        // already stopped
+      }
+      this.customSource.disconnect();
+      this.customSource = null;
+    }
+  }
+
+  getRecordingAudioTrack() {
+    this._ensureContext();
+    return this.mediaDest?.stream?.getAudioTracks?.()[0] || null;
+  }
+}

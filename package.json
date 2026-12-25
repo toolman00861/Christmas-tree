@@ -1,0 +1,21 @@
+{
+  "name": "christmas-memory-tree",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "冬夜壁炉旁的记忆圣诞树 —— 3D 交互拍立得圣诞树与一键音画录制贺卡",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/caveat": "^5.2.5",
+    "@fontsource/cormorant-garamond": "^5.2.5",
+    "@fontsource/great-vibes": "^5.2.5",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0"
+  }
+}
