@@ -193,10 +193,15 @@ export function renderPolaroidFrontCanvas(photo) {
 
 export function createPolaroidOrnament(photo, maxAnisotropy = 8) {
   const group = new THREE.Group();
-  // Larger, more readable tactile Polaroid proportions on the tree
   const width = 0.92;
   const height = width * (CARD_TEX_H / CARD_TEX_W);
   const depth = 0.026;
+  // Top hanging pivot where the gold cord hooks onto the pine branch
+  const pivotY = height * 0.5 + 0.28;
+
+  const pendulumPivot = new THREE.Group();
+  pendulumPivot.position.set(0, pivotY, 0);
+  group.add(pendulumPivot);
 
   const frontCanvas = renderPolaroidFrontCanvas(photo);
   const frontTex = new THREE.CanvasTexture(frontCanvas);
@@ -236,8 +241,9 @@ export function createPolaroidOrnament(photo, maxAnisotropy = 8) {
     frontMat,
     backMat
   ]);
+  bodyMesh.position.set(0, -pivotY, 0);
   bodyMesh.userData.photoId = photo.id;
-  group.add(bodyMesh);
+  pendulumPivot.add(bodyMesh);
 
   // Sculpted brushed-brass hanging clip & gold cord
   const clipMat = new THREE.MeshStandardMaterial({
@@ -248,21 +254,23 @@ export function createPolaroidOrnament(photo, maxAnisotropy = 8) {
     emissiveIntensity: 0.22
   });
   const clip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.095, 0.052), clipMat);
-  clip.position.set(0, height * 0.5 + 0.016, 0);
-  group.add(clip);
+  clip.position.set(0, height * 0.5 + 0.016 - pivotY, 0);
+  pendulumPivot.add(clip);
 
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.01, 10, 20), clipMat);
-  ring.position.set(0, height * 0.5 + 0.088, 0);
-  group.add(ring);
+  ring.position.set(0, height * 0.5 + 0.088 - pivotY, 0);
+  pendulumPivot.add(ring);
 
   const stringGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.28, 6);
   const string = new THREE.Mesh(stringGeo, clipMat);
-  string.position.set(0, height * 0.5 + 0.22, -0.02);
+  string.position.set(0, height * 0.5 + 0.22 - pivotY, -0.02);
   string.rotation.x = 0.08;
-  group.add(string);
+  pendulumPivot.add(string);
 
   group.userData = {
     photoId: photo.id,
+    pendulumPivot,
+    pivotY,
     bodyMesh,
     frontMat,
     frontTex,

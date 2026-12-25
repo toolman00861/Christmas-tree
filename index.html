@@ -8,7 +8,7 @@
     />
     <meta
       name="description"
-      content="冬夜壁炉旁的记忆圣诞树：上传合照生成复古拍立得挂上 3D 圣诞树，自定义手写祝福与圣诞音乐，一键录制 15 秒电影感贺卡视频。"
+      content="3D 星河粒子拍立得圣诞树与 15 秒贺卡视频录制"
     />
     <meta name="theme-color" content="#07120d" />
     <link
@@ -16,51 +16,71 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1a14'/%3E%3Cpath d='M32 8l6.8 16.5L56 26.2 42.8 37.6 46.8 55 32 45.8 17.2 55l4-17.4L8 26.2l17.2-1.7z' fill='%23f3d28b'/%3E%3C/svg%3E"
     />
-    <title>冬夜记忆圣诞树 · Merry Christmas</title>
+    <title>Merry Christmas</title>
   </head>
   <body>
     <main id="app" class="app-shell">
-      <h1 class="sr-only">冬夜记忆圣诞树 · 3D 互动拍立得圣诞贺卡</h1>
+      <h1 class="sr-only">Merry Christmas · 星河圣诞树</h1>
 
       <!-- Fullscreen 3D Canvas Stage -->
-      <canvas id="stage-canvas" class="stage-canvas" aria-label="3D 互动圣诞树场景"></canvas>
+      <canvas id="stage-canvas" class="stage-canvas" aria-label="3D 圣诞树"></canvas>
 
-      <!-- Subtle floating title overlay (hidden during recording since compositor renders it) -->
+      <!-- Floating title overlay (inline-editable) & top quick toggles -->
       <header id="hero-overlay" class="hero-overlay">
         <div class="hero-brand">
-          <span class="hero-greeting" id="stage-greeting">Merry Christmas</span>
-          <p class="hero-subtitle" id="stage-subtitle">愿你岁岁常欢愉</p>
+          <span
+            class="hero-greeting"
+            id="stage-greeting"
+            contenteditable="true"
+            spellcheck="false"
+            role="textbox"
+            aria-label="主标题"
+          >Merry Christmas</span>
+          <p
+            class="hero-subtitle"
+            id="stage-subtitle"
+            contenteditable="true"
+            spellcheck="false"
+            role="textbox"
+            aria-label="署名"
+          >愿你岁岁常欢愉</p>
         </div>
         <div class="top-actions">
+          <button
+            id="btn-mode-toggle"
+            class="mode-pill-btn"
+            type="button"
+            aria-pressed="false"
+            aria-label="切换形态"
+          >
+            <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 4.8L19 9.5l-4.2 3.2L16.2 18 12 15.1 7.8 18l1.4-5.3L5 9.5l5.1-1.7L12 3z"></path>
+            </svg>
+            <span id="mode-label">星云</span>
+          </button>
           <button
             id="btn-music-toggle"
             class="vinyl-btn"
             type="button"
-            aria-label="播放或暂停圣诞音乐"
-            title="播放 / 暂停圣诞音乐"
+            aria-label="音乐开关"
           >
             <span class="vinyl-disc" aria-hidden="true">
               <span class="vinyl-center"></span>
             </span>
-            <span class="vinyl-label" id="vinyl-label">播放音乐</span>
+            <span class="vinyl-label" id="vinyl-label">音乐</span>
           </button>
         </div>
       </header>
 
-      <!-- Gentle first-time hint -->
-      <p id="stage-hint" class="stage-hint" aria-live="polite">
-        拖拽旋转 · 滚轮缩放 · 点击相片放大查看
-      </p>
-
       <!-- Bottom minimal 4-button glass dock -->
-      <nav id="bottom-dock" class="bottom-dock" aria-label="圣诞树操作栏">
+      <nav id="bottom-dock" class="bottom-dock" aria-label="主菜单">
         <button id="dock-photos" class="dock-btn" type="button" data-drawer="photo-drawer">
           <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
             <circle cx="8.5" cy="9.5" r="1.5"></circle>
             <path d="M21 15l-5-4.5L5 20"></path>
           </svg>
-          <span>上传照片</span>
+          <span>相片</span>
           <span id="photo-count-badge" class="dock-badge" hidden>0</span>
         </button>
 
@@ -70,14 +90,14 @@
             <circle cx="6" cy="18" r="3"></circle>
             <circle cx="18" cy="16" r="3"></circle>
           </svg>
-          <span>圣诞音乐</span>
+          <span>音乐</span>
         </button>
 
         <button id="dock-style" class="dock-btn" type="button" data-drawer="style-drawer">
           <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 2l2.1 5.6L20 9l-4.5 3.6L17 18.5 12 15.2 7 18.5l1.5-5.9L4 9l5.9-1.4L12 2z"></path>
           </svg>
-          <span>氛围祝福</span>
+          <span>风格</span>
         </button>
 
         <button id="dock-record" class="dock-btn dock-btn-primary" type="button">
@@ -85,9 +105,42 @@
             <rect x="2" y="6" width="14" height="12" rx="2.5"></rect>
             <path d="M16 10.5l6-3v9l-6-3z"></path>
           </svg>
-          <span>录制视频</span>
+          <span>录制</span>
         </button>
       </nav>
+
+      <!-- Floating 3D Polaroid Focus Control Bar (replaces legacy 2D modal) -->
+      <div id="photo-focus-hud" class="photo-focus-hud" role="region" aria-label="拍立得编辑" hidden>
+        <button id="btn-focus-prev" class="focus-nav-btn" type="button" aria-label="上一张">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+
+        <div class="focus-bar-card">
+          <input
+            id="focus-note-input"
+            class="focus-note-input"
+            type="text"
+            maxlength="24"
+            placeholder="手写备注"
+          />
+          <div class="color-switch" role="radiogroup" aria-label="字色">
+            <button id="focus-color-black" class="color-pill" type="button" data-color="black">
+              <span class="dot dot-black"></span>墨黑
+            </button>
+            <button id="focus-color-gold" class="color-pill is-selected" type="button" data-color="gold">
+              <span class="dot dot-gold"></span>烫金
+            </button>
+          </div>
+          <button id="btn-focus-delete" class="danger-link-btn" type="button">摘下</button>
+          <button id="btn-focus-close" class="icon-close-btn focus-close-btn" type="button" aria-label="放回">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+
+        <button id="btn-focus-next" class="focus-nav-btn" type="button" aria-label="下一张">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
 
       <!-- Hidden file inputs -->
       <input
@@ -107,37 +160,31 @@
       <!-- Drawer Backdrop -->
       <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
 
-      <!-- Photo Management Drawer -->
+      <!-- Photo Drawer -->
       <section id="photo-drawer" class="glass-drawer" role="dialog" aria-modal="true" aria-labelledby="photo-drawer-title" hidden>
         <div class="drawer-handle" aria-hidden="true"></div>
         <div class="drawer-header">
-          <div>
-            <h2 id="photo-drawer-title" class="drawer-title">拍立得照片</h2>
-            <p class="drawer-desc">上传合照挂上圣诞树，可为每张照片写一句手写备注（留空默认不显示）</p>
-          </div>
+          <h2 id="photo-drawer-title" class="drawer-title">相片</h2>
           <button class="icon-close-btn" type="button" data-close-drawer aria-label="关闭">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
         </div>
 
         <div class="drawer-body">
-          <div id="photo-dropzone" class="upload-dropzone" role="button" tabindex="0">
-            <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <div id="photo-dropzone" class="upload-dropzone upload-dropzone-compact" role="button" tabindex="0">
+            <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 16V4m0 0l-4 4m4-4l4 4"></path>
               <path d="M4 17v1.5A2.5 2.5 0 006.5 21h11a2.5 2.5 0 002.5-2.5V17"></path>
             </svg>
-            <div class="dropzone-text">
-              <strong>点击选择或拖入照片</strong>
-              <span>支持多选 JPG / PNG / WebP（建议 1～18 张，仅本地处理不上传服务器）</span>
-            </div>
+            <strong>添加相片</strong>
           </div>
 
           <div class="section-row">
-            <span class="section-label">树上相片（<span id="drawer-photo-count">0</span> / 18）</span>
-            <button id="btn-reset-demos" class="text-link-btn" type="button">恢复示例照片</button>
+            <span class="section-label">已挂 <span id="drawer-photo-count">0</span> / 18</span>
+            <button id="btn-reset-demos" class="text-link-btn" type="button">重置示例</button>
           </div>
 
-          <ul id="photo-list" class="photo-list" aria-label="照片列表"></ul>
+          <ul id="photo-list" class="photo-list" aria-label="相片列表"></ul>
         </div>
       </section>
 
@@ -145,37 +192,25 @@
       <section id="music-drawer" class="glass-drawer" role="dialog" aria-modal="true" aria-labelledby="music-drawer-title" hidden>
         <div class="drawer-handle" aria-hidden="true"></div>
         <div class="drawer-header">
-          <div>
-            <h2 id="music-drawer-title" class="drawer-title">圣诞音乐</h2>
-            <p class="drawer-desc">内置温暖八音盒旋律，也支持上传你的专属 MP3 / WAV 伴奏</p>
-          </div>
+          <h2 id="music-drawer-title" class="drawer-title">音乐</h2>
           <button class="icon-close-btn" type="button" data-close-drawer aria-label="关闭">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
         </div>
 
         <div class="drawer-body">
-          <div class="track-list" id="builtin-track-list" role="radiogroup" aria-label="内置圣诞音乐">
+          <div class="track-list" id="builtin-track-list" role="radiogroup" aria-label="曲目">
             <button class="track-item is-active" type="button" data-track-id="we-wish">
-              <div class="track-meta">
-                <strong>We Wish You a Merry Christmas</strong>
-                <span>温暖八音盒 · 经典华尔兹</span>
-              </div>
-              <span class="track-check" aria-hidden="true">使用中</span>
+              <strong>We Wish You a Merry Christmas</strong>
+              <span class="track-dot" aria-hidden="true"></span>
             </button>
             <button class="track-item" type="button" data-track-id="jingle-bells">
-              <div class="track-meta">
-                <strong>Jingle Bells</strong>
-                <span>清脆钢片琴 · 轻快节日感</span>
-              </div>
-              <span class="track-check" aria-hidden="true">使用中</span>
+              <strong>Jingle Bells</strong>
+              <span class="track-dot" aria-hidden="true"></span>
             </button>
             <button class="track-item" type="button" data-track-id="silent-night">
-              <div class="track-meta">
-                <strong>Silent Night</strong>
-                <span>柔和摇篮曲 · 冬夜壁炉氛围</span>
-              </div>
-              <span class="track-check" aria-hidden="true">使用中</span>
+              <strong>Silent Night</strong>
+              <span class="track-dot" aria-hidden="true"></span>
             </button>
           </div>
 
@@ -183,17 +218,17 @@
 
           <div class="custom-audio-box">
             <div class="section-row">
-              <span class="section-label">自定义上传音乐</span>
-              <button id="btn-upload-audio" class="secondary-btn" type="button">选择音频文件</button>
+              <span class="section-label">本地音乐</span>
+              <button id="btn-upload-audio" class="secondary-btn" type="button">上传</button>
             </div>
             <div id="custom-audio-info" class="custom-audio-info" hidden>
               <div class="custom-audio-row">
                 <span id="custom-audio-name" class="custom-audio-name"></span>
-                <button id="btn-use-custom-audio" class="chip-btn is-selected" type="button">使用此曲</button>
-                <button id="btn-clear-custom-audio" class="text-link-btn" type="button">移除</button>
+                <button id="btn-use-custom-audio" class="chip-btn is-selected" type="button">启用</button>
+                <button id="btn-clear-custom-audio" class="text-link-btn" type="button">删除</button>
               </div>
               <label class="slider-field" for="input-audio-start">
-                <span>视频起始播放位置：<strong id="audio-start-label">0.0s</strong></span>
+                <span>起点 <strong id="audio-start-label">0.0s</strong></span>
                 <input id="input-audio-start" type="range" min="0" max="60" step="0.5" value="0" />
               </label>
             </div>
@@ -202,23 +237,20 @@
           <div class="divider"></div>
 
           <div class="music-controls-row">
-            <button id="btn-drawer-play" class="secondary-btn play-preview-btn" type="button">播放试听</button>
+            <button id="btn-drawer-play" class="secondary-btn play-preview-btn" type="button">试听</button>
             <label class="slider-field volume-field" for="input-volume">
-              <span>音量：<strong id="volume-label">75%</strong></span>
+              <span>音量 <strong id="volume-label">75%</strong></span>
               <input id="input-volume" type="range" min="0" max="1" step="0.01" value="0.75" />
             </label>
           </div>
         </div>
       </section>
 
-      <!-- Atmosphere & Greeting Drawer -->
+      <!-- Style Drawer -->
       <section id="style-drawer" class="glass-drawer" role="dialog" aria-modal="true" aria-labelledby="style-drawer-title" hidden>
         <div class="drawer-handle" aria-hidden="true"></div>
         <div class="drawer-header">
-          <div>
-            <h2 id="style-drawer-title" class="drawer-title">氛围与祝福</h2>
-            <p class="drawer-desc">切换灯带色温，自定义圣诞树与导出视频上的祝福字幕</p>
-          </div>
+          <h2 id="style-drawer-title" class="drawer-title">风格</h2>
           <button class="icon-close-btn" type="button" data-close-drawer aria-label="关闭">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
@@ -226,73 +258,29 @@
 
         <div class="drawer-body">
           <div class="field-group">
-            <span class="section-label">场景光影色温</span>
-            <div class="theme-grid" id="theme-grid" role="radiogroup" aria-label="灯光色温">
-              <button class="theme-card is-active" type="button" data-theme="hearth">
-                <span class="theme-swatch swatch-hearth" aria-hidden="true"></span>
-                <strong>壁炉暖金</strong>
-                <span>复古香槟与深松绿</span>
-              </button>
-              <button class="theme-card" type="button" data-theme="frost">
-                <span class="theme-swatch swatch-frost" aria-hidden="true"></span>
-                <strong>冰雪银蓝</strong>
-                <span>清冷月光与星屑</span>
-              </button>
-              <button class="theme-card" type="button" data-theme="classic">
-                <span class="theme-swatch swatch-classic" aria-hidden="true"></span>
-                <strong>经典红金</strong>
-                <span>丝绒莓红与暖灯</span>
-              </button>
-            </div>
+            <span class="section-label">主题</span>
+            <div class="theme-grid" id="theme-grid" role="radiogroup" aria-label="主题"></div>
+          </div>
+
+          <div class="field-group">
+            <span class="section-label">画质</span>
+            <div class="quality-grid" id="quality-grid" role="radiogroup" aria-label="画质"></div>
           </div>
 
           <div class="divider"></div>
 
           <div class="field-group">
             <label class="text-field" for="input-greeting">
-              <span class="section-label">祝福主标题（用于画面与视频）</span>
+              <span class="section-label">主标题</span>
               <input id="input-greeting" type="text" maxlength="28" value="Merry Christmas" placeholder="Merry Christmas" />
             </label>
             <label class="text-field" for="input-subtitle">
-              <span class="section-label">副标题 / 署名（留空则不显示）</span>
-              <input id="input-subtitle" type="text" maxlength="28" value="愿你岁岁常欢愉" placeholder="例如：To 最好的朋友" />
+              <span class="section-label">署名</span>
+              <input id="input-subtitle" type="text" maxlength="28" value="愿你岁岁常欢愉" placeholder="署名" />
             </label>
           </div>
         </div>
       </section>
-
-      <!-- Photo Lightbox Modal (click photo on tree) -->
-      <div id="lightbox-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" hidden>
-        <div class="modal-card lightbox-card">
-          <button id="btn-close-lightbox" class="icon-close-btn modal-close" type="button" aria-label="关闭大图">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-          </button>
-          <h2 id="lightbox-title" class="sr-only">相片详情与备注编辑</h2>
-          <div class="lightbox-polaroid">
-            <img id="lightbox-img" alt="圣诞树相片预览" />
-            <div id="lightbox-caption-preview" class="lightbox-caption" data-color="gold"></div>
-          </div>
-          <div class="lightbox-editor">
-            <input
-              id="lightbox-note-input"
-              type="text"
-              maxlength="24"
-              placeholder="写一句手写备注（留空默认不显示）"
-            />
-            <div class="lightbox-tools">
-              <div class="color-switch" role="radiogroup" aria-label="备注文字颜色">
-                <button id="lightbox-color-black" class="color-pill" type="button" data-color="black">
-                  <span class="dot dot-black"></span>墨黑
-                </button>
-                <button id="lightbox-color-gold" class="color-pill is-selected" type="button" data-color="gold">
-                  <span class="dot dot-gold"></span>烫金
-                </button>
-              </div>
-              <button id="btn-lightbox-delete" class="danger-link-btn" type="button">摘下此相片</button>
-            </div>
-          </div>
-        </div>
-      </div>
 
       <!-- Recording Setup Modal -->
       <div id="record-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="record-modal-title" hidden>
@@ -300,39 +288,34 @@
           <button id="btn-close-record" class="icon-close-btn modal-close" type="button" aria-label="关闭">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
-          <h2 id="record-modal-title" class="modal-title">一键录制圣诞贺卡视频</h2>
-          <p class="modal-desc">
-            共 <strong>15 秒</strong> 一镜到底演出：照片逐张堆叠 → 星光散落挂树 → 360° 旋转绽放并浮现 <em>Merry Christmas</em> 与全程圣诞音乐。
-          </p>
+          <h2 id="record-modal-title" class="modal-title">录制视频</h2>
 
-          <div class="aspect-grid" role="radiogroup" aria-label="视频画幅比例">
+          <div class="aspect-grid" role="radiogroup" aria-label="画幅">
             <button class="aspect-card is-active" type="button" data-aspect="9:16">
               <span class="aspect-frame frame-vertical" aria-hidden="true"></span>
               <strong>9:16 竖屏</strong>
-              <span>推荐 · 微信/小红书分享</span>
             </button>
             <button class="aspect-card" type="button" data-aspect="16:9">
               <span class="aspect-frame frame-horizontal" aria-hidden="true"></span>
               <strong>16:9 横屏</strong>
-              <span>电脑与大屏播放</span>
             </button>
           </div>
 
-          <p id="record-format-note" class="format-note"></p>
+          <p id="record-format-note" class="format-note" hidden></p>
 
           <div class="modal-actions">
-            <button id="btn-preview-animation" class="secondary-btn" type="button">仅预览动画</button>
-            <button id="btn-start-record" class="primary-btn" type="button">开始录制并导出</button>
+            <button id="btn-preview-animation" class="secondary-btn" type="button">预览</button>
+            <button id="btn-start-record" class="primary-btn" type="button">开始录制</button>
           </div>
         </div>
       </div>
 
-      <!-- Live Recording / Playback HUD (shown outside exported canvas) -->
+      <!-- Live Recording / Playback HUD -->
       <div id="recording-hud" class="recording-hud" hidden>
         <div class="hud-top">
           <span class="rec-indicator" id="hud-rec-badge">
             <span class="rec-dot"></span>
-            <span id="hud-mode-label">录制中</span>
+            <span id="hud-mode-label">录制</span>
           </span>
           <span class="hud-time" id="hud-time">0.0s / 15.0s</span>
         </div>
@@ -340,12 +323,11 @@
           <canvas id="compositor-preview-canvas" class="compositor-preview-canvas"></canvas>
         </div>
         <div class="hud-bottom">
-          <div class="hud-act-row">
-            <span id="hud-act-label" class="hud-act-label">第 1 幕：回忆堆叠</span>
-            <button id="btn-cancel-record" class="hud-cancel-btn" type="button">取消</button>
-          </div>
           <div class="hud-progress-track">
             <div id="hud-progress-bar" class="hud-progress-bar"></div>
+          </div>
+          <div class="hud-act-row hud-act-row-end">
+            <button id="btn-cancel-record" class="hud-cancel-btn" type="button">取消</button>
           </div>
         </div>
       </div>
@@ -356,14 +338,14 @@
           <button id="btn-close-export" class="icon-close-btn modal-close" type="button" aria-label="关闭">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
-          <h2 id="export-modal-title" class="modal-title">圣诞视频已生成</h2>
+          <h2 id="export-modal-title" class="modal-title">视频已就绪</h2>
           <p id="export-meta" class="modal-desc"></p>
           <div class="export-video-wrap">
             <video id="export-video" controls playsinline autoplay loop></video>
           </div>
           <div class="modal-actions">
-            <button id="btn-rerecord" class="secondary-btn" type="button">重新录制</button>
-            <button id="btn-download-video" class="primary-btn" type="button">保存视频发给好友</button>
+            <button id="btn-rerecord" class="secondary-btn" type="button">重录</button>
+            <button id="btn-download-video" class="primary-btn" type="button">保存视频</button>
           </div>
         </div>
       </div>
