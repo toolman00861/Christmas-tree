@@ -68,6 +68,18 @@ musicDrawer = new MusicDrawer({
   onPlaybackStateChanged: (playing) => topBar.setMusicPlaying(playing)
 });
 
+function syncPolaroidCaption(photo) {
+  stageEngine.updatePhotoCaption(photo);
+  const text = (photo?.note || '').trim();
+  if (text && document.fonts?.load) {
+    document.fonts.load('400 48px "LXGW WenKai Lite"', text).then(() => {
+      if ((photo.note || '').trim() === text) {
+        stageEngine.updatePhotoCaption(photo);
+      }
+    });
+  }
+}
+
 photoDrawer = new PhotoDrawer({
   store,
   toast,
@@ -75,7 +87,7 @@ photoDrawer = new PhotoDrawer({
     stageEngine.syncPhotos(photos, animateNew);
   },
   onPhotoCaptionUpdated: (photo) => {
-    stageEngine.updatePhotoCaption(photo);
+    syncPolaroidCaption(photo);
     if (store.get('activeLightboxId') === photo.id) {
       lightboxModal?.syncPreview(photo);
     }
@@ -92,7 +104,7 @@ lightboxModal = new LightboxModal({
     stageEngine.focusPhoto(photoId, opts);
   },
   onPhotoCaptionUpdated: (photo) => {
-    stageEngine.updatePhotoCaption(photo);
+    syncPolaroidCaption(photo);
     photoDrawer.render();
   },
   onDeletePhoto: (photoId) => {
@@ -114,6 +126,7 @@ new StyleDrawer({
 recordModal = new RecordModal({
   store,
   choreographer,
+  audioEngine,
   toast,
   onBeforeChoreography: () => {
     lightboxModal?.close();

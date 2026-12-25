@@ -7,7 +7,7 @@ const PHOTO_PAD_TOP = 46;
 const PHOTO_SIZE = CARD_TEX_W - PHOTO_PAD_X * 2; // 556
 
 const HANDWRITING_STACK =
-  "'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'Songti SC', 'Noto Serif SC', Georgia, serif";
+  "'Caveat', 'LXGW WenKai Lite', 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'Songti SC', 'Noto Serif SC', Georgia, serif";
 
 let sharedBackTexture = null;
 let sharedPaperNoise = null;
@@ -196,8 +196,8 @@ export function createPolaroidOrnament(photo, maxAnisotropy = 8) {
   const width = 0.92;
   const height = width * (CARD_TEX_H / CARD_TEX_W);
   const depth = 0.026;
-  // Top hanging pivot where the gold cord hooks onto the pine branch
-  const pivotY = height * 0.5 + 0.28;
+  // Top-edge pivot preserves natural pendulum inertia swing without protruding hardware
+  const pivotY = height * 0.5;
 
   const pendulumPivot = new THREE.Group();
   pendulumPivot.position.set(0, pivotY, 0);
@@ -245,28 +245,6 @@ export function createPolaroidOrnament(photo, maxAnisotropy = 8) {
   bodyMesh.userData.photoId = photo.id;
   pendulumPivot.add(bodyMesh);
 
-  // Sculpted brushed-brass hanging clip & gold cord
-  const clipMat = new THREE.MeshStandardMaterial({
-    color: 0xe8c36e,
-    metalness: 0.92,
-    roughness: 0.2,
-    emissive: 0x4a310a,
-    emissiveIntensity: 0.22
-  });
-  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.095, 0.052), clipMat);
-  clip.position.set(0, height * 0.5 + 0.016 - pivotY, 0);
-  pendulumPivot.add(clip);
-
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.01, 10, 20), clipMat);
-  ring.position.set(0, height * 0.5 + 0.088 - pivotY, 0);
-  pendulumPivot.add(ring);
-
-  const stringGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.28, 6);
-  const string = new THREE.Mesh(stringGeo, clipMat);
-  string.position.set(0, height * 0.5 + 0.22 - pivotY, -0.02);
-  string.rotation.x = 0.08;
-  pendulumPivot.add(string);
-
   group.userData = {
     photoId: photo.id,
     pendulumPivot,
@@ -276,10 +254,6 @@ export function createPolaroidOrnament(photo, maxAnisotropy = 8) {
     frontTex,
     sideMat,
     backMat,
-    clipMat,
-    clip,
-    ring,
-    string,
     bodyGeo
   };
 
@@ -306,6 +280,5 @@ export function disposePolaroidOrnament(group) {
   if (d.frontMat) d.frontMat.dispose();
   if (d.backMat) d.backMat.dispose();
   if (d.sideMat) d.sideMat.dispose();
-  if (d.clipMat) d.clipMat.dispose();
   if (d.bodyGeo) d.bodyGeo.dispose();
 }

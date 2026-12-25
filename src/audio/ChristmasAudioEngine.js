@@ -80,6 +80,37 @@ const ARRANGEMENTS = {
   }
 };
 
+const TRACK_LABELS = {
+  'we-wish': 'We Wish You a Merry Christmas',
+  'jingle-bells': 'Jingle Bells',
+  'silent-night': 'Silent Night'
+};
+
+function getArrangementDuration(arrangement) {
+  const secPerBeat = 60 / arrangement.bpm;
+  let total = 0;
+  for (const [, beats] of arrangement.events) {
+    total += beats * secPerBeat;
+  }
+  return total;
+}
+
+function findArrangementStart(arrangement, startSec) {
+  const totalDur = getArrangementDuration(arrangement);
+  if (!totalDur || startSec <= 0) return { eventIndex: 0, leadOffsetSec: 0 };
+  const target = startSec % totalDur;
+  const secPerBeat = 60 / arrangement.bpm;
+  let acc = 0;
+  for (let i = 0; i < arrangement.events.length; i += 1) {
+    const dur = arrangement.events[i][1] * secPerBeat;
+    if (acc + dur > target) {
+      return { eventIndex: i, leadOffsetSec: Math.max(0, target - acc) };
+    }
+    acc += dur;
+  }
+  return { eventIndex: 0, leadOffsetSec: 0 };
+}
+
 function createReverbImpulse(ctx, seconds = 2.2, decay = 2.6) {
   const rate = ctx.sampleRate;
   const length = Math.floor(rate * seconds);
@@ -106,6 +137,7 @@ export class ChristmasAudioEngine {
     this.selectedTrack = 'we-wish'; // 'we-wish' | 'jingle-bells' | 'silent-night' | 'custom'
     this.customBuffer = null;
     this.customName = '';
+    this.trackStartSec = 0;
     this.customStartSec = 0;
 
     this.isPlaying = false;
@@ -157,9 +189,46 @@ export class ChristmasAudioEngine {
     }
   }
 
+  getCurrentTrackInfo() {
+    if (this.selectedTrack === 'custom' && this.customBuffer) {
+      const durationSec = Math.max(1, this.customBuffer.duration);
+      const maxStartSec = Math.max(0, Math.floor((durationSec - 1) * 2) / 2);
+      const startSec = Math.min(this.trackStartSec, maxStartSec);
+      return {
+        id: 'custom',
+        name: this.customName || '自定义音乐',
+        durationSec,
+        maxStartSec,
+        startSec
+      };
+    }
+    const arrangement = ARRANGEMENTS[this.selectedTrack] || ARRANGEMENTS['we-wish'];
+    const durationSec = getArrangementDuration(arrangement);
+    const maxStartSec = Math.max(0, Math.floor((durationSec - 1) * 2) / 2);
+    const startSec = Math.min(this.trackStartSec, maxStartSec);
+    return {
+      id: this.selectedTrack,
+      name: TRACK_LABELS[this.selectedTrack] || 'We Wish You a Merry Christmas',
+      durationSec,
+      maxStartSec,
+      startSec
+    };
+  }
+
+  setStartSec(sec) {
+    const info = this.getCurrentTrackInfo();
+    const clamped = Math.max(0, Math.min(info.maxStartSec, Number(sec) || 0));
+    this.trackStartSec = clamped;
+    this.customStartSec = clamped;
+  }
+
   setTrack(trackId) {
     const wasPlaying = this.isPlaying;
     if (trackId === 'custom' && !this.customBuffer) return;
+    if (this.selectedTrack !== trackId) {
+      this.trackStartSec = 0;
+      this.customStartSec = 0;
+    }
     this.selectedTrack = trackId;
     if (wasPlaying) {
       this.stop();
@@ -168,7 +237,7 @@ export class ChristmasAudioEngine {
   }
 
   setCustomStartSec(sec) {
-    this.customStartSec = Math.max(0, Number(sec) || 0);
+    this.setStartSec(sec);
   }
 
   async loadCustomAudioFile(file) {
@@ -177,6 +246,7 @@ export class ChristmasAudioEngine {
     const decoded = await ctx.decodeAudioData(arrayBuffer);
     this.customBuffer = decoded;
     this.customName = file.name;
+    this.trackStartSec = 0;
     this.customStartSec = 0;
     this.selectedTrack = 'custom';
     if (this.isPlaying) {
@@ -189,6 +259,7 @@ export class ChristmasAudioEngine {
   clearCustomAudio() {
     this.customBuffer = null;
     this.customName = '';
+    this.trackStartSec = 0;
     this.customStartSec = 0;
     if (this.selectedTrack === 'custom') {
       this.selectedTrack = 'we-wish';
@@ -255,7 +326,8 @@ export class ChristmasAudioEngine {
   _startSynthLoop() {
     const arrangement = ARRANGEMENTS[this.selectedTrack] || ARRANGEMENTS['we-wish'];
     const secPerBeat = 60 / arrangement.bpm;
-    this._eventIndex = 0;
+    const { eventIndex } = findArrangementStart(arrangement, this.trackStartSec);
+    this._eventIndex = eventIndex;
     this._nextNoteTime = this.ctx.currentTime + 0.06;
 
     const tick = () => {
@@ -327,5 +399,104 @@ export class ChristmasAudioEngine {
   getRecordingAudioTrack() {
     this._ensureContext();
     return this.mediaDest?.stream?.getAudioTracks?.()[0] || null;
+  }
+
+  /**
+   * Deterministically render the selected track (built-in synth or uploaded custom audio)
+   * into a stereo AudioBuffer for offline WebCodecs MP4 muxing.
+   */
+  async renderOfflineAudioBuffer(durationSec = 15.0, sampleRate = 44100) {
+    const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OfflineCtx) return null;
+
+    const totalFrames = Math.ceil(durationSec * sampleRate);
+    const offlineCtx = new OfflineCtx(2, totalFrames, sampleRate);
+
+    const fadeGain = offlineCtx.createGain();
+    fadeGain.gain.setValueAtTime(0.001, 0);
+    fadeGain.gain.linearRampToValueAtTime(1.0, 0.75);
+    if (durationSec > 2.2) {
+      fadeGain.gain.setValueAtTime(1.0, durationSec - 1.35);
+      fadeGain.gain.linearRampToValueAtTime(0.001, durationSec);
+    }
+
+    const masterGain = offlineCtx.createGain();
+    masterGain.gain.value = this.volume;
+
+    const convolver = offlineCtx.createConvolver();
+    convolver.buffer = createReverbImpulse(offlineCtx, 2.1, 2.8);
+    const reverbGain = offlineCtx.createGain();
+    reverbGain.gain.value = 0.34;
+
+    fadeGain.connect(masterGain);
+    fadeGain.connect(convolver);
+    convolver.connect(reverbGain);
+    reverbGain.connect(masterGain);
+    masterGain.connect(offlineCtx.destination);
+
+    if (this.selectedTrack === 'custom' && this.customBuffer) {
+      const src = offlineCtx.createBufferSource();
+      src.buffer = this.customBuffer;
+      src.loop = true;
+      src.connect(fadeGain);
+      const offset = Math.min(this.customStartSec, Math.max(0, this.customBuffer.duration - 0.5));
+      src.start(0, offset);
+    } else {
+      const arrangement = ARRANGEMENTS[this.selectedTrack] || ARRANGEMENTS['we-wish'];
+      const secPerBeat = 60 / arrangement.bpm;
+      const { eventIndex } = findArrangementStart(arrangement, this.trackStartSec);
+      let t = 0.06;
+      let idx = eventIndex;
+      while (t < durationSec + 0.2) {
+        const [note, beats, chord] = arrangement.events[idx];
+        const dur = beats * secPerBeat;
+        const freq = NOTE_FREQ[note];
+        if (freq) {
+          const osc1 = offlineCtx.createOscillator();
+          osc1.type = 'sine';
+          osc1.frequency.setValueAtTime(freq, t);
+          const osc2 = offlineCtx.createOscillator();
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(freq * 2, t);
+
+          const g1 = offlineCtx.createGain();
+          g1.gain.setValueAtTime(0.0001, t);
+          g1.gain.linearRampToValueAtTime(0.24, t + 0.018);
+          g1.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.45, dur * 1.9));
+
+          const g2 = offlineCtx.createGain();
+          g2.gain.setValueAtTime(0.0001, t);
+          g2.gain.linearRampToValueAtTime(0.24 * 0.22, t + 0.012);
+          g2.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.25, dur * 0.9));
+
+          osc1.connect(g1).connect(fadeGain);
+          osc2.connect(g2).connect(fadeGain);
+          osc1.start(t);
+          osc2.start(t);
+          osc1.stop(t + Math.max(0.5, dur * 2.0));
+          osc2.stop(t + Math.max(0.3, dur * 1.0));
+        }
+        if (chord && chord.length) {
+          chord.forEach((n) => {
+            const cFreq = NOTE_FREQ[n];
+            if (!cFreq) return;
+            const osc = offlineCtx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(cFreq, t);
+            const g = offlineCtx.createGain();
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(0.068, t + 0.09);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(1.2, dur * 2.2));
+            osc.connect(g).connect(fadeGain);
+            osc.start(t);
+            osc.stop(t + Math.max(1.3, dur * 2.3));
+          });
+        }
+        t += dur;
+        idx = (idx + 1) % arrangement.events.length;
+      }
+    }
+
+    return offlineCtx.startRendering();
   }
 }

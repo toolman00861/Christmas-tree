@@ -13,6 +13,8 @@
     "@fontsource/caveat": "^5.2.5",
     "@fontsource/cormorant-garamond": "^5.2.5",
     "@fontsource/great-vibes": "^5.2.5",
+    "lxgw-wenkai-lite-webfont": "^1.7.0",
+    "mp4-muxer": "^5.2.2",
     "three": "^0.172.0"
   },
   "devDependencies": {

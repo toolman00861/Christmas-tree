@@ -33,7 +33,6 @@ export class PhotoDrawer {
   }
 
   _bindEvents() {
-    this.photoDropzone?.addEventListener('click', () => this.inputPhotoFiles?.click());
     this.photoDropzone?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();

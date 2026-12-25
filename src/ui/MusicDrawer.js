@@ -34,11 +34,11 @@ export class MusicDrawer {
       });
     });
 
-    this.btnUploadAudio?.addEventListener('click', () => this.inputAudioFile?.click());
     this.inputAudioFile?.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       this.inputAudioFile.value = '';
       if (!file) return;
+      this.toast?.show('解析音频中…');
       try {
         const info = await this.audioEngine.loadCustomAudioFile(file);
         if (this.customAudioName) this.customAudioName.textContent = info.name;
@@ -50,9 +50,9 @@ export class MusicDrawer {
         if (this.audioStartLabel) this.audioStartLabel.textContent = '0.0s';
         if (this.customAudioInfo) this.customAudioInfo.hidden = false;
         this.syncUi();
-        this.toast?.show('已加载音频');
+        this.toast?.show('已加载音乐');
       } catch {
-        this.toast?.show('音频解码失败');
+        this.toast?.show('请选用音频或含声音的视频');
       }
     });
 
@@ -72,7 +72,7 @@ export class MusicDrawer {
     this.inputAudioStart?.addEventListener('input', () => {
       const v = Number(this.inputAudioStart.value);
       if (this.audioStartLabel) this.audioStartLabel.textContent = `${v.toFixed(1)}s`;
-      this.audioEngine.setCustomStartSec(v);
+      this.audioEngine.setStartSec(v);
     });
 
     this.inputVolume?.addEventListener('input', () => {
@@ -99,6 +99,12 @@ export class MusicDrawer {
     const playing = this.audioEngine.isPlaying;
     if (this.btnDrawerPlay) {
       this.btnDrawerPlay.textContent = playing ? '暂停' : '试听';
+    }
+    if (this.audioEngine.selectedTrack === 'custom' && this.inputAudioStart) {
+      const info = this.audioEngine.getCurrentTrackInfo();
+      this.inputAudioStart.max = String(info.maxStartSec);
+      this.inputAudioStart.value = String(info.startSec);
+      if (this.audioStartLabel) this.audioStartLabel.textContent = `${info.startSec.toFixed(1)}s`;
     }
     this.builtinTrackList?.querySelectorAll('.track-item').forEach((btn) => {
       btn.classList.toggle('is-active', this.audioEngine.selectedTrack === btn.dataset.trackId);

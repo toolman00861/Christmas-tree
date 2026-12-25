@@ -459,13 +459,20 @@ export class PhotoOrnamentLayer {
       this._camUp.set(0, 1, 0).applyQuaternion(camera.quaternion);
       const focusDist = 3.35;
       const visH = 2 * focusDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
-      const visW = visH * (camera.aspect || 1);
-      focusScale = Math.min(1.18, (visH * 0.52) / 1.12, (visW * 0.78) / 0.92);
+      const aspect = camera.aspect || 1;
+      const visW = visH * aspect;
+      const isPortrait = aspect < 0.85;
+
+      focusScale = isPortrait
+        ? Math.min(1.06, (visH * 0.44) / 1.12, (visW * 0.72) / 0.92)
+        : Math.min(1.18, (visH * 0.52) / 1.12, (visW * 0.78) / 0.92);
+
+      const yOffset = isPortrait ? visH * 0.085 : visH * 0.068;
 
       this._focusPos
         .copy(camera.position)
         .addScaledVector(this._camForward, focusDist)
-        .addScaledVector(this._camUp, visH * 0.068);
+        .addScaledVector(this._camUp, yOffset);
 
       this._breathEuler.set(
         Math.cos(time * 1.15) * 0.018,

@@ -1,6 +1,7 @@
 @import '@fontsource/great-vibes/latin-400.css';
 @import '@fontsource/cormorant-garamond/latin-500.css';
 @import '@fontsource/caveat/latin-600.css';
+@import 'lxgw-wenkai-lite-webfont/lxgwwenkailite-regular.css';
 
 :root {
   --bg-deep: #050b08;
@@ -23,9 +24,9 @@
   --text-secondary: rgba(247, 238, 220, 0.72);
   --text-muted: rgba(247, 238, 220, 0.5);
 
-  --font-display: 'Great Vibes', 'Cormorant Garamond', Georgia, serif;
-  --font-serif: 'Cormorant Garamond', 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
-  --font-hand: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'Songti SC', serif;
+  --font-display: 'Great Vibes', 'LXGW WenKai Lite', 'Cormorant Garamond', Georgia, serif;
+  --font-serif: 'Cormorant Garamond', 'LXGW WenKai Lite', 'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif;
+  --font-hand: 'Caveat', 'LXGW WenKai Lite', 'Kaiti SC', 'STKaiti', 'KaiTi', 'Songti SC', serif;
   --font-ui: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif;
 
   --radius-xl: 24px;
@@ -181,42 +182,55 @@ input {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
-.mode-pill-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 9px 14px;
-  border-radius: var(--radius-pill);
+.mode-icon-btn {
+  width: 40px;
+  height: 40px;
+  aspect-ratio: 1 / 1;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
   border: 1px solid var(--border-subtle);
   background: rgba(8, 14, 14, 0.78);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  color: var(--text-primary);
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
+  color: var(--gold-bright);
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
-.mode-pill-btn:hover {
+.mode-icon-btn:hover {
   border-color: var(--border-strong);
   background: rgba(14, 24, 22, 0.88);
   transform: translateY(-1px);
 }
 
-.mode-pill-btn.is-active {
+.mode-icon-btn.is-active {
   border-color: var(--gold);
-  background: rgba(10, 14, 18, 0.88);
-  color: var(--gold-bright);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  background: rgba(12, 18, 22, 0.9);
+  box-shadow: 0 0 16px rgba(243, 210, 139, 0.28);
 }
 
-.mode-icon {
-  width: 15px;
-  height: 15px;
-  color: var(--gold);
+.mode-svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.mode-icon-btn .icon-tree {
+  display: none;
+}
+
+.mode-icon-btn.is-active .icon-nebula {
+  display: none;
+}
+
+.mode-icon-btn.is-active .icon-tree {
+  display: block;
 }
 
 .vinyl-btn {
@@ -1540,17 +1554,28 @@ input[type='range']::-webkit-slider-thumb {
   justify-content: flex-end;
 }
 
-/* Floating 3D Polaroid Focus Bar */
+.export-poster-img {
+  width: 100%;
+  max-height: 52vh;
+  object-fit: contain;
+  display: block;
+  border-radius: 12px;
+  -webkit-touch-callout: default;
+  user-select: auto;
+}
+
+.export-poster-img[hidden] {
+  display: none !important;
+}
+
+/* Mobile-first Two-Row Floating 3D Polaroid Focus Bar */
 .photo-focus-hud {
   position: fixed;
   left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  bottom: calc(18px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  width: min(360px, calc(100vw - 24px));
   z-index: 35;
-  max-width: calc(100vw - 20px);
   animation: focusHudIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1570,29 +1595,55 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 .focus-bar-card {
+  width: 100%;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px 8px 14px;
-  border-radius: var(--radius-pill);
-  background: rgba(10, 18, 16, 0.86);
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 11px;
+  border-radius: 22px;
+  background: rgba(10, 18, 16, 0.88);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-deep), 0 0 24px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-deep), 0 0 28px rgba(0, 0, 0, 0.42);
+}
+
+.focus-top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.focus-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding-top: 2px;
+}
+
+.focus-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .focus-note-input {
-  width: clamp(120px, 24vw, 200px);
-  padding: 6px 10px;
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 0 14px;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(251, 246, 236, 0.14);
-  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(251, 246, 236, 0.16);
+  background: rgba(0, 0, 0, 0.34);
   color: var(--text-primary);
-  font-size: 0.82rem;
+  font-size: 0.92rem;
   outline: none;
   user-select: text;
-  transition: border-color 0.18s ease;
+  transition: border-color 0.18s ease, background 0.18s ease;
 }
 
 .focus-note-input::placeholder {
@@ -1601,16 +1652,15 @@ input[type='range']::-webkit-slider-thumb {
 
 .focus-note-input:focus {
   border-color: var(--gold);
+  background: rgba(0, 0, 0, 0.48);
 }
 
 .focus-nav-btn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: 1px solid var(--border-subtle);
-  background: rgba(10, 18, 16, 0.82);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(255, 248, 232, 0.06);
   color: var(--text-primary);
   display: grid;
   place-items: center;
@@ -1630,13 +1680,30 @@ input[type='range']::-webkit-slider-thumb {
 
 .focus-nav-btn:hover {
   border-color: var(--gold);
-  background: rgba(18, 32, 26, 0.92);
-  transform: scale(1.06);
+  background: rgba(255, 248, 232, 0.14);
+}
+
+.focus-nav-btn:active {
+  transform: scale(0.94);
+}
+
+.focus-bottom-row .color-pill {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 0.78rem;
+}
+
+.focus-bottom-row .danger-link-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(185, 54, 62, 0.14);
+  font-size: 0.78rem;
 }
 
 .focus-close-btn {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
 }
 
 /* Hide dock smoothly when inspecting a 3D Polaroid or recording */
@@ -1654,14 +1721,46 @@ body.is-recording .stage-hint {
   pointer-events: none;
 }
 
-/* Mobile Responsive */
+/* Mobile Responsive & Mini-Program TopBar Clearance */
 @media (max-width: 720px) {
+  .hero-overlay {
+    padding: max(84px, calc(58px + env(safe-area-inset-top))) 16px 0;
+    gap: 10px;
+  }
+
+  .hero-brand {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .hero-greeting {
+    font-size: clamp(1.65rem, 6.4vw, 2.25rem);
+  }
+
+  .hero-subtitle {
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+  }
+
+  .top-actions {
+    gap: 8px;
+  }
+
+  .mode-icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
   .vinyl-label {
     display: none;
   }
 
   .vinyl-btn {
-    padding: 6px;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+    flex-shrink: 0;
   }
 
   .bottom-dock {
@@ -1693,16 +1792,44 @@ body.is-recording .stage-hint {
     padding: 0 3px;
   }
 
+  /* Dedicated mobile touch optimization for Polaroid focus bar */
+  .photo-focus-hud {
+    width: calc(100vw - 24px);
+    max-width: 380px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
   .focus-bar-card {
-    flex-wrap: wrap;
-    justify-content: center;
-    border-radius: 18px;
-    padding: 10px 12px;
-    gap: 7px;
+    padding: 12px 12px 12px;
+    border-radius: 20px;
+    gap: 10px;
   }
 
   .focus-note-input {
-    width: 100%;
+    height: 40px;
+    font-size: 16px; /* Prevents iOS WebView auto-zoom on focus */
+  }
+
+  .focus-nav-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .focus-bottom-row .color-pill {
+    height: 34px;
+    padding: 0 13px;
+    font-size: 0.8rem;
+  }
+
+  .focus-bottom-row .danger-link-btn {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 0.8rem;
+  }
+
+  .focus-close-btn {
+    width: 34px;
+    height: 34px;
   }
 
   .glass-drawer {
@@ -1733,3 +1860,53 @@ body.is-recording .stage-hint {
     flex: 1;
   }
 }
+
+/* Native overlay file trigger (prevents WebView / XHS blocking of hidden input.click()) */
+.file-trigger-wrap {
+  position: relative;
+  overflow: hidden;
+}
+
+.file-input-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+}
+
+/* Recording setup modal: music start selector */
+.record-audio-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(251, 246, 236, 0.1);
+  background: var(--surface-elevated);
+}
+
+.record-audio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.record-track-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-size: 0.78rem;
+}
+
+.record-audio-total {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+

@@ -70,9 +70,9 @@ export class TopBar {
     if (this.btnModeToggle) {
       this.btnModeToggle.classList.toggle('is-active', isNebula);
       this.btnModeToggle.setAttribute('aria-pressed', String(isNebula));
-    }
-    if (this.modeLabel) {
-      this.modeLabel.textContent = isNebula ? '圣诞树' : '星云';
+      const label = isNebula ? '聚合成树' : '星云散开';
+      this.btnModeToggle.setAttribute('aria-label', label);
+      this.btnModeToggle.title = label;
     }
   }
 
