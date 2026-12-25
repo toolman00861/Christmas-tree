@@ -80,7 +80,7 @@ input {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, #14261f 0%, #0a1611 52%, #050b08 100%);
+  background: radial-gradient(circle at 50% 48%, #0a1410 0%, #050709 58%, #030406 100%);
 }
 
 .stage-canvas {
@@ -104,7 +104,7 @@ input {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: calc(18px + env(safe-area-inset-top)) clamp(18px, 4vw, 36px) 0;
+  padding: calc(20px + env(safe-area-inset-top)) clamp(20px, 4.5vw, 44px) 0;
   pointer-events: none;
   z-index: 10;
   transition: opacity 0.35s ease;
@@ -113,29 +113,30 @@ input {
 .hero-brand {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+  gap: 3px;
 }
 
 .hero-greeting {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 4.4vw, 3.35rem);
+  font-size: clamp(2.15rem, 4.6vw, 3.6rem);
   font-weight: 400;
   line-height: 1.05;
   letter-spacing: 0.02em;
-  color: var(--gold-bright);
+  color: #fdf2d6;
   text-shadow:
-    0 2px 18px rgba(243, 210, 139, 0.35),
-    0 4px 32px rgba(0, 0, 0, 0.72);
+    0 1px 2px #000,
+    0 0 8px rgba(246, 211, 123, 0.7),
+    0 0 22px rgba(215, 138, 53, 0.42);
 }
 
 .hero-subtitle {
   margin: 0;
-  padding-left: 4px;
+  padding-left: 6px;
   font-family: var(--font-serif);
   font-size: clamp(0.84rem, 1.5vw, 0.98rem);
-  letter-spacing: 0.16em;
-  color: rgba(251, 246, 236, 0.78);
+  letter-spacing: 0.18em;
+  color: rgba(251, 246, 236, 0.74);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
 }
 
 .top-actions {
@@ -1195,7 +1196,7 @@ input[type='range']::-webkit-slider-thumb {
   align-items: center;
   justify-content: space-between;
   padding: calc(16px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom));
-  background: rgba(3, 8, 6, 0.94);
+  background: #030605;
   z-index: 80;
   gap: 14px;
 }

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-const CARD_TEX_W = 512;
-const CARD_TEX_H = 620;
-const PHOTO_PAD_X = 34;
-const PHOTO_PAD_TOP = 38;
-const PHOTO_SIZE = CARD_TEX_W - PHOTO_PAD_X * 2; // 444
+const CARD_TEX_W = 640;
+const CARD_TEX_H = 776;
+const PHOTO_PAD_X = 42;
+const PHOTO_PAD_TOP = 46;
+const PHOTO_SIZE = CARD_TEX_W - PHOTO_PAD_X * 2; // 556
 
 const HANDWRITING_STACK =
   "'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'Songti SC', 'Noto Serif SC', Georgia, serif";
@@ -20,11 +20,11 @@ function getPaperNoisePattern(ctx) {
     const nctx = n.getContext('2d');
     const img = nctx.createImageData(96, 96);
     for (let i = 0; i < img.data.length; i += 4) {
-      const v = 232 + Math.floor(Math.random() * 22);
+      const v = 235 + Math.floor(Math.random() * 18);
       img.data[i] = v;
       img.data[i + 1] = v - 3;
-      img.data[i + 2] = v - 8;
-      img.data[i + 3] = 28;
+      img.data[i + 2] = v - 7;
+      img.data[i + 3] = 24;
     }
     nctx.putImageData(img, 0, 0);
     sharedPaperNoise = n;
@@ -39,7 +39,7 @@ function getBackTexture() {
   canvas.height = 310;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#f3ebdc';
+  ctx.fillStyle = '#f4ecdd';
   ctx.fillRect(0, 0, 256, 310);
 
   const noise = getPaperNoisePattern(ctx);
@@ -48,19 +48,18 @@ function getBackTexture() {
     ctx.fillRect(0, 0, 256, 310);
   }
 
-  // Subtle gold embossed border & star watermark
-  ctx.strokeStyle = 'rgba(182, 138, 56, 0.28)';
+  ctx.strokeStyle = 'rgba(182, 138, 56, 0.3)';
   ctx.lineWidth = 2;
   ctx.strokeRect(18, 18, 220, 274);
 
   ctx.save();
   ctx.translate(128, 155);
-  ctx.strokeStyle = 'rgba(182, 138, 56, 0.34)';
+  ctx.strokeStyle = 'rgba(182, 138, 56, 0.38)';
   ctx.lineWidth = 2;
   ctx.beginPath();
   for (let i = 0; i < 8; i += 1) {
     const angle = (i * Math.PI) / 4;
-    const r = i % 2 === 0 ? 32 : 11;
+    const r = i % 2 === 0 ? 34 : 11;
     const x = Math.cos(angle - Math.PI / 2) * r;
     const y = Math.sin(angle - Math.PI / 2) * r;
     if (i === 0) ctx.moveTo(x, y);
@@ -93,7 +92,7 @@ function drawCoverImage(ctx, img, dx, dy, dw, dh) {
   } else {
     sh = iw / dstRatio;
     // Slight upper bias preserves faces in portraits/group photos
-    sy = (ih - sh) * 0.35;
+    sy = (ih - sh) * 0.34;
   }
 
   ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
@@ -105,11 +104,11 @@ export function renderPolaroidFrontCanvas(photo) {
   canvas.height = CARD_TEX_H;
   const ctx = canvas.getContext('2d');
 
-  // Cream archival paper base
+  // Warm archival cream paper base
   const paperGrad = ctx.createLinearGradient(0, 0, CARD_TEX_W, CARD_TEX_H);
-  paperGrad.addColorStop(0, '#fdf9f0');
-  paperGrad.addColorStop(0.55, '#faf3e6');
-  paperGrad.addColorStop(1, '#f2e8d6');
+  paperGrad.addColorStop(0, '#fffcf5');
+  paperGrad.addColorStop(0.55, '#faf3e5');
+  paperGrad.addColorStop(1, '#f1e6d2');
   ctx.fillStyle = paperGrad;
   ctx.fillRect(0, 0, CARD_TEX_W, CARD_TEX_H);
 
@@ -119,13 +118,13 @@ export function renderPolaroidFrontCanvas(photo) {
     ctx.fillRect(0, 0, CARD_TEX_W, CARD_TEX_H);
   }
 
-  // Subtle card edge hairline
-  ctx.strokeStyle = 'rgba(130, 102, 64, 0.18)';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(1.5, 1.5, CARD_TEX_W - 3, CARD_TEX_H - 3);
+  // Subtle gilded archival edge hairline
+  ctx.strokeStyle = 'rgba(176, 138, 72, 0.24)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, CARD_TEX_W - 4, CARD_TEX_H - 4);
 
-  // Inner photo shadow & viewport
-  ctx.fillStyle = 'rgba(30, 20, 12, 0.12)';
+  // Soft recessed photo shadow
+  ctx.fillStyle = 'rgba(26, 18, 10, 0.14)';
   ctx.fillRect(PHOTO_PAD_X - 2, PHOTO_PAD_TOP - 2, PHOTO_SIZE + 4, PHOTO_SIZE + 4);
 
   ctx.save();
@@ -134,36 +133,36 @@ export function renderPolaroidFrontCanvas(photo) {
   ctx.clip();
   drawCoverImage(ctx, photo.image, PHOTO_PAD_X, PHOTO_PAD_TOP, PHOTO_SIZE, PHOTO_SIZE);
 
-  // Soft warm film tint inside photo
+  // Very subtle warm photographic vignette
   const vig = ctx.createRadialGradient(
     CARD_TEX_W * 0.5,
     PHOTO_PAD_TOP + PHOTO_SIZE * 0.5,
-    PHOTO_SIZE * 0.28,
+    PHOTO_SIZE * 0.32,
     CARD_TEX_W * 0.5,
     PHOTO_PAD_TOP + PHOTO_SIZE * 0.5,
-    PHOTO_SIZE * 0.72
+    PHOTO_SIZE * 0.74
   );
-  vig.addColorStop(0, 'rgba(255, 240, 210, 0.03)');
-  vig.addColorStop(1, 'rgba(24, 15, 8, 0.22)');
+  vig.addColorStop(0, 'rgba(255, 244, 222, 0.02)');
+  vig.addColorStop(1, 'rgba(20, 12, 6, 0.18)');
   ctx.fillStyle = vig;
   ctx.fillRect(PHOTO_PAD_X, PHOTO_PAD_TOP, PHOTO_SIZE, PHOTO_SIZE);
   ctx.restore();
 
-  // Inner inset frame
-  ctx.strokeStyle = 'rgba(90, 68, 42, 0.22)';
+  // Crisp inset frame around photo
+  ctx.strokeStyle = 'rgba(84, 62, 38, 0.24)';
   ctx.lineWidth = 2;
   ctx.strokeRect(PHOTO_PAD_X, PHOTO_PAD_TOP, PHOTO_SIZE, PHOTO_SIZE);
 
-  // Optional handwritten caption — strictly blank when note is empty!
+  // Optional handwritten caption — strictly blank when note is empty
   const text = (photo.note || '').trim();
   if (text.length > 0) {
     const centerY = PHOTO_PAD_TOP + PHOTO_SIZE + (CARD_TEX_H - (PHOTO_PAD_TOP + PHOTO_SIZE)) * 0.52;
-    const maxW = CARD_TEX_W - 96;
-    let fontSize = 50;
+    const maxW = CARD_TEX_W - 116;
+    let fontSize = 62;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    while (fontSize > 26) {
+    while (fontSize > 30) {
       ctx.font = `600 ${fontSize}px ${HANDWRITING_STACK}`;
       if (ctx.measureText(text).width <= maxW) break;
       fontSize -= 2;
@@ -173,13 +172,12 @@ export function renderPolaroidFrontCanvas(photo) {
       ctx.fillStyle = '#1e1b18';
       ctx.fillText(text, CARD_TEX_W * 0.5, centerY);
     } else {
-      // Metallic foil champagne-gold calligraphy
-      const foil = ctx.createLinearGradient(CARD_TEX_W * 0.18, centerY - 24, CARD_TEX_W * 0.82, centerY + 24);
-      foil.addColorStop(0, '#8f6114');
+      const foil = ctx.createLinearGradient(CARD_TEX_W * 0.18, centerY - 28, CARD_TEX_W * 0.82, centerY + 28);
+      foil.addColorStop(0, '#8a5d12');
       foil.addColorStop(0.32, '#cfa042');
-      foil.addColorStop(0.55, '#e8c468');
-      foil.addColorStop(0.8, '#b68224');
-      foil.addColorStop(1, '#84560f');
+      foil.addColorStop(0.55, '#ebd07c');
+      foil.addColorStop(0.8, '#b58022');
+      foil.addColorStop(1, '#7f520d');
       ctx.save();
       ctx.shadowColor = 'rgba(202, 150, 48, 0.28)';
       ctx.shadowBlur = 4;
@@ -193,37 +191,40 @@ export function renderPolaroidFrontCanvas(photo) {
   return canvas;
 }
 
-export function createPolaroidOrnament(photo) {
+export function createPolaroidOrnament(photo, maxAnisotropy = 8) {
   const group = new THREE.Group();
-  const width = 0.72;
+  // Larger, more readable tactile Polaroid proportions on the tree
+  const width = 0.92;
   const height = width * (CARD_TEX_H / CARD_TEX_W);
-  const depth = 0.022;
+  const depth = 0.026;
 
   const frontCanvas = renderPolaroidFrontCanvas(photo);
   const frontTex = new THREE.CanvasTexture(frontCanvas);
   frontTex.colorSpace = THREE.SRGBColorSpace;
-  frontTex.anisotropy = 4;
+  frontTex.anisotropy = Math.min(8, maxAnisotropy);
+  frontTex.minFilter = THREE.LinearMipmapLinearFilter;
 
   const backTex = getBackTexture();
 
   const sideMat = new THREE.MeshStandardMaterial({
-    color: 0xe6dac4,
-    roughness: 0.78,
-    metalness: 0.05
+    color: 0xe8ddc8,
+    roughness: 0.72,
+    metalness: 0.06
   });
+  // Keep emissive subtle (< bloom threshold) so Polaroid photos stay crisp and never wash out
   const frontMat = new THREE.MeshStandardMaterial({
     map: frontTex,
-    roughness: 0.62,
+    roughness: 0.52,
     metalness: 0.04,
-    emissive: 0x261d10,
-    emissiveIntensity: 0.28
+    emissive: 0x241c12,
+    emissiveIntensity: 0.22
   });
   const backMat = new THREE.MeshStandardMaterial({
     map: backTex,
-    roughness: 0.75,
+    roughness: 0.72,
     metalness: 0.05,
-    emissive: 0x1a130a,
-    emissiveIntensity: 0.16
+    emissive: 0x16100a,
+    emissiveIntensity: 0.14
   });
 
   const bodyGeo = new THREE.BoxGeometry(width, height, depth);
@@ -238,26 +239,25 @@ export function createPolaroidOrnament(photo) {
   bodyMesh.userData.photoId = photo.id;
   group.add(bodyMesh);
 
-  // Tiny metallic gold hanging clip & loop at top
+  // Sculpted brushed-brass hanging clip & gold cord
   const clipMat = new THREE.MeshStandardMaterial({
-    color: 0xe7c270,
-    metalness: 0.88,
-    roughness: 0.24,
-    emissive: 0x5c3e10,
-    emissiveIntensity: 0.3
+    color: 0xe8c36e,
+    metalness: 0.92,
+    roughness: 0.2,
+    emissive: 0x4a310a,
+    emissiveIntensity: 0.22
   });
-  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.045), clipMat);
-  clip.position.set(0, height * 0.5 + 0.015, 0);
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.095, 0.052), clipMat);
+  clip.position.set(0, height * 0.5 + 0.016, 0);
   group.add(clip);
 
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 8, 18), clipMat);
-  ring.position.set(0, height * 0.5 + 0.072, 0);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.01, 10, 20), clipMat);
+  ring.position.set(0, height * 0.5 + 0.088, 0);
   group.add(ring);
 
-  // Delicate hanging string
-  const stringGeo = new THREE.CylinderGeometry(0.0035, 0.0035, 0.24, 6);
+  const stringGeo = new THREE.CylinderGeometry(0.0045, 0.0045, 0.28, 6);
   const string = new THREE.Mesh(stringGeo, clipMat);
-  string.position.set(0, height * 0.5 + 0.18, -0.015);
+  string.position.set(0, height * 0.5 + 0.22, -0.02);
   string.rotation.x = 0.08;
   group.add(string);
 
@@ -278,12 +278,13 @@ export function createPolaroidOrnament(photo) {
   return group;
 }
 
-export function updatePolaroidTexture(group, photo) {
+export function updatePolaroidTexture(group, photo, maxAnisotropy = 8) {
   const { frontMat, frontTex } = group.userData;
   const nextCanvas = renderPolaroidFrontCanvas(photo);
   const nextTex = new THREE.CanvasTexture(nextCanvas);
   nextTex.colorSpace = THREE.SRGBColorSpace;
-  nextTex.anisotropy = 4;
+  nextTex.anisotropy = Math.min(8, maxAnisotropy);
+  nextTex.minFilter = THREE.LinearMipmapLinearFilter;
 
   frontMat.map = nextTex;
   frontMat.needsUpdate = true;

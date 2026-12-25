@@ -23,9 +23,9 @@ export function pickSupportedMimeType() {
 }
 
 function getActLabel(t) {
-  if (t < 3.5) return '第 1 幕：回忆逐张堆叠';
-  if (t < 6.5) return '第 2 幕：星光散落挂树';
-  if (t < 13.5) return '第 3 幕：360° 旋转盛放';
+  if (t < 3.6) return '第 1 幕：回忆逐张堆叠';
+  if (t < 6.8) return '第 2 幕：星轨散落挂树';
+  if (t < 13.5) return '第 3 幕：360° 电影环绕盛放';
   return '第 4 幕：温馨定格导出';
 }
 
@@ -63,8 +63,8 @@ export class VideoChoreographer {
     ctx.fillRect(0, 0, width, height);
 
     // Subtle film gold hairline frame during Act 3 & 4
-    if (elapsed >= 6.4) {
-      const frameAlpha = easeOutCubic((elapsed - 6.4) / 0.9) * 0.24;
+    if (elapsed >= 6.6) {
+      const frameAlpha = easeOutCubic((elapsed - 6.6) / 0.9) * 0.24;
       const pad = isPortrait ? 26 : 22;
       ctx.save();
       ctx.strokeStyle = `rgba(243, 210, 139, ${frameAlpha.toFixed(3)})`;
@@ -73,9 +73,9 @@ export class VideoChoreographer {
       ctx.restore();
     }
 
-    // "Merry Christmas" calligraphy reveal from 6.6s onward
-    if (elapsed >= 6.6 && greeting) {
-      const p = easeOutCubic((elapsed - 6.6) / 1.2);
+    // "Merry Christmas" calligraphy reveal from 6.8s onward
+    if (elapsed >= 6.8 && greeting) {
+      const p = easeOutCubic((elapsed - 6.8) / 1.25);
       const centerX = width * 0.5;
       const baseY = isPortrait ? height * 0.112 : height * 0.105;
       const riseY = baseY + (1 - p) * 22;
