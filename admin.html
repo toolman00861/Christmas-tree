@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>拍立得管理后台 · 记忆圣诞树</title>
   </head>
   <body>
@@ -31,11 +31,11 @@
       <header class="topbar">
         <div class="topbar-left">
           <span class="topbar-title">拍立得管理后台</span>
-          <a href="./index.html" class="topbar-link">打开圣诞树 ↗</a>
+          <a href="./index.html" class="topbar-link">圣诞树 ↗</a>
         </div>
         <div class="topbar-right">
-          <button id="btn-refresh" type="button" class="btn btn-ghost">刷新</button>
-          <button id="btn-logout" type="button" class="btn btn-ghost">退出登录</button>
+          <button id="btn-refresh" type="button" class="btn btn-ghost btn-sm">刷新</button>
+          <button id="btn-logout" type="button" class="btn btn-ghost btn-sm">退出</button>
         </div>
       </header>
 
@@ -50,7 +50,7 @@
             <strong id="stat-owners" class="stat-value">0</strong>
           </div>
           <div class="stat-card">
-            <span class="stat-label">云存储占用</span>
+            <span class="stat-label">存储占用</span>
             <strong id="stat-size" class="stat-value">0 KB</strong>
           </div>
         </section>
@@ -67,29 +67,77 @@
             <button id="btn-clear-search" type="button" class="btn btn-ghost" hidden>清空</button>
           </form>
 
-          <div class="batch-bar">
-            <label class="select-all-label">
-              <input id="chk-select-all" type="checkbox" />
-              <span>全选当前页</span>
-            </label>
-            <button id="btn-batch-delete" type="button" class="btn btn-danger" disabled>
-              删除选中 (<span id="selected-count">0</span>)
-            </button>
+          <div class="toolbar-controls">
+            <div class="view-switcher" role="tablist" aria-label="切换视图">
+              <button type="button" class="view-tab" data-view="list" role="tab" aria-selected="false">
+                列表
+              </button>
+              <button type="button" class="view-tab is-active" data-view="grid" role="tab" aria-selected="true">
+                矩阵
+              </button>
+              <button type="button" class="view-tab" data-view="marquee" role="tab" aria-selected="false">
+                滚动矩阵图
+              </button>
+            </div>
+
+            <div class="batch-bar" id="batch-bar">
+              <label class="select-all-label">
+                <input id="chk-select-all" type="checkbox" />
+                <span>全选本页</span>
+              </label>
+              <button id="btn-batch-delete" type="button" class="btn btn-danger btn-sm" disabled>
+                删除 (<span id="selected-count">0</span>)
+              </button>
+            </div>
           </div>
         </section>
 
         <div id="status-banner" class="status-banner" hidden></div>
 
+        <!-- View 1 & 2: Grid or List -->
         <section id="polaroid-grid" class="polaroid-grid" aria-live="polite"></section>
+
+        <!-- View 3: Scrolling Matrix Wall -->
+        <section id="marquee-view" class="marquee-shell" hidden aria-live="polite">
+          <div class="marquee-controls">
+            <span class="marquee-hint">点击任意拍立得可查看大图或删除 · 悬停/按住自动暂停</span>
+            <div class="marquee-actions">
+              <button id="btn-marquee-toggle" type="button" class="btn btn-ghost btn-sm">暂停滚动</button>
+              <select id="marquee-speed" class="page-size-select" aria-label="滚动速度">
+                <option value="slow">慢速</option>
+                <option value="normal" selected>中速</option>
+                <option value="fast">快速</option>
+              </select>
+            </div>
+          </div>
+          <div id="marquee-lanes" class="marquee-lanes"></div>
+        </section>
 
         <div id="empty-state" class="empty-state" hidden>
           <p>暂无已存储的拍立得内容</p>
         </div>
 
-        <nav id="pagination" class="pagination" hidden>
-          <button id="btn-prev-page" type="button" class="btn btn-ghost">上一页</button>
-          <span id="page-info" class="page-info">第 1 页</span>
-          <button id="btn-next-page" type="button" class="btn btn-ghost">下一页</button>
+        <!-- Pagination Bar -->
+        <nav id="pagination" class="pagination" aria-label="分页导航" hidden>
+          <div class="pagination-summary">
+            <span id="page-info" class="page-info">共 0 条</span>
+            <label class="page-size-wrap">
+              <span>每页</span>
+              <select id="page-size-select" class="page-size-select" aria-label="每页条数">
+                <option value="12" selected>12 条</option>
+                <option value="24">24 条</option>
+                <option value="48">48 条</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="pagination-controls">
+            <button id="btn-first-page" type="button" class="btn btn-ghost btn-sm" aria-label="首页">首页</button>
+            <button id="btn-prev-page" type="button" class="btn btn-ghost btn-sm" aria-label="上一页">上一页</button>
+            <div id="page-numbers" class="page-numbers"></div>
+            <button id="btn-next-page" type="button" class="btn btn-ghost btn-sm" aria-label="下一页">下一页</button>
+            <button id="btn-last-page" type="button" class="btn btn-ghost btn-sm" aria-label="末页">末页</button>
+          </div>
         </nav>
       </main>
     </div>

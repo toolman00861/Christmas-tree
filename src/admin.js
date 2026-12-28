@@ -2,13 +2,41 @@ import './styles/admin.css';
 import { POLAROID_API_BASE } from './api/polaroidClient.js';
 
 const TOKEN_STORAGE_KEY = 'christmas_tree_admin_token';
-const PAGE_SIZE = 24;
+const VIEW_PREF_KEY = 'christmas_tree_admin_view';
+const PAGE_SIZE_PREF_KEY = 'christmas_tree_admin_page_size';
+
+function readPref(key, fallback) {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writePref(key, value) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const initialView = ['list', 'grid', 'marquee'].includes(readPref(VIEW_PREF_KEY, 'grid'))
+  ? readPref(VIEW_PREF_KEY, 'grid')
+  : 'grid';
+const initialPageSize = [12, 24, 48].includes(Number(readPref(PAGE_SIZE_PREF_KEY, '12')))
+  ? Number(readPref(PAGE_SIZE_PREF_KEY, '12'))
+  : 12;
 
 const state = {
   token: '',
   items: [],
   total: 0,
-  offset: 0,
+  page: 1,
+  pageSize: initialPageSize,
+  viewMode: initialView, // 'list' | 'grid' | 'marquee'
+  marqueePaused: false,
+  marqueeSpeed: 'normal', // 'slow' | 'normal' | 'fast'
   query: '',
   ownerFilter: '',
   selectedIds: new Set(),
@@ -31,16 +59,26 @@ const els = {
   searchForm: document.getElementById('search-form'),
   searchInput: document.getElementById('search-input'),
   btnClearSearch: document.getElementById('btn-clear-search'),
+  viewTabs: Array.from(document.querySelectorAll('.view-tab')),
+  batchBar: document.getElementById('batch-bar'),
   chkSelectAll: document.getElementById('chk-select-all'),
   btnBatchDelete: document.getElementById('btn-batch-delete'),
   selectedCount: document.getElementById('selected-count'),
   statusBanner: document.getElementById('status-banner'),
   grid: document.getElementById('polaroid-grid'),
+  marqueeView: document.getElementById('marquee-view'),
+  marqueeLanes: document.getElementById('marquee-lanes'),
+  btnMarqueeToggle: document.getElementById('btn-marquee-toggle'),
+  marqueeSpeed: document.getElementById('marquee-speed'),
   emptyState: document.getElementById('empty-state'),
   pagination: document.getElementById('pagination'),
+  pageInfo: document.getElementById('page-info'),
+  pageSizeSelect: document.getElementById('page-size-select'),
+  pageNumbers: document.getElementById('page-numbers'),
+  btnFirstPage: document.getElementById('btn-first-page'),
   btnPrevPage: document.getElementById('btn-prev-page'),
   btnNextPage: document.getElementById('btn-next-page'),
-  pageInfo: document.getElementById('page-info'),
+  btnLastPage: document.getElementById('btn-last-page'),
   previewModal: document.getElementById('preview-modal'),
   btnCloseModal: document.getElementById('btn-close-modal'),
   modalImg: document.getElementById('modal-img'),
@@ -73,7 +111,6 @@ function formatTime(isoStr) {
   if (!isoStr) return '-';
   try {
     return new Date(isoStr).toLocaleString('zh-CN', {
-      year: 'numeric',
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
@@ -111,6 +148,17 @@ function showLogin(errorMsg = '') {
 function showDashboard() {
   els.loginView.hidden = true;
   els.dashboardView.hidden = false;
+  syncViewTabs();
+  if (els.pageSizeSelect) els.pageSizeSelect.value = String(state.pageSize);
+}
+
+function syncViewTabs() {
+  els.viewTabs.forEach((tab) => {
+    const active = tab.dataset.view === state.viewMode;
+    tab.classList.toggle('is-active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  els.batchBar.hidden = state.viewMode === 'marquee';
 }
 
 async function adminFetch(path, options = {}) {
@@ -157,37 +205,83 @@ function closePreview() {
   els.modalImg.removeAttribute('src');
 }
 
-function renderGrid() {
-  els.grid.innerHTML = '';
-  state.selectedIds.clear();
-  updateSelectionUi();
-
+function renderStatusBanner() {
   if (state.ownerFilter) {
     els.statusBanner.innerHTML = '';
-    const text = document.createTextNode(`当前正在筛选用户：${state.ownerFilter} `);
+    const text = document.createTextNode(`当前筛选用户：${state.ownerFilter}`);
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
     clearBtn.className = 'btn btn-ghost btn-sm';
     clearBtn.textContent = '查看全部用户';
     clearBtn.addEventListener('click', () => {
       state.ownerFilter = '';
-      state.offset = 0;
+      state.page = 1;
       loadPolaroids();
     });
-    els.statusBanner.appendChild(text);
-    els.statusBanner.appendChild(clearBtn);
+    els.statusBanner.append(text, clearBtn);
     els.statusBanner.hidden = false;
   } else {
     els.statusBanner.hidden = true;
   }
+}
 
-  if (!state.items.length) {
-    els.emptyState.hidden = false;
+function buildPageList(current, totalPages) {
+  if (totalPages <= 5) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(totalPages - 1, current + 1);
+  if (start > 2) pages.push('...');
+  for (let p = start; p <= end; p += 1) pages.push(p);
+  if (end < totalPages - 1) pages.push('...');
+  pages.push(totalPages);
+  return pages;
+}
+
+function renderPagination() {
+  if (state.total <= 0) {
     els.pagination.hidden = true;
     return;
   }
+  const totalPages = Math.max(1, Math.ceil(state.total / state.pageSize));
+  els.pagination.hidden = false;
+  els.pageInfo.textContent = `第 ${state.page} / ${totalPages} 页 · 共 ${state.total} 条`;
 
-  els.emptyState.hidden = true;
+  els.btnFirstPage.disabled = state.page <= 1;
+  els.btnPrevPage.disabled = state.page <= 1;
+  els.btnNextPage.disabled = state.page >= totalPages;
+  els.btnLastPage.disabled = state.page >= totalPages;
+
+  els.pageNumbers.innerHTML = '';
+  const list = buildPageList(state.page, totalPages);
+  for (const entry of list) {
+    if (entry === '...') {
+      const span = document.createElement('span');
+      span.className = 'page-ellipsis';
+      span.textContent = '…';
+      els.pageNumbers.appendChild(span);
+    } else {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `page-num-btn${entry === state.page ? ' is-active' : ''}`;
+      btn.textContent = String(entry);
+      btn.disabled = entry === state.page;
+      btn.addEventListener('click', () => {
+        state.page = entry;
+        loadPolaroids();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      els.pageNumbers.appendChild(btn);
+    }
+  }
+}
+
+function renderGridOrList() {
+  els.marqueeView.hidden = true;
+  els.grid.hidden = false;
+  els.grid.classList.toggle('is-list-view', state.viewMode === 'list');
+  els.grid.innerHTML = '';
 
   for (const item of state.items) {
     const card = document.createElement('article');
@@ -222,6 +316,9 @@ function renderGrid() {
     const body = document.createElement('div');
     body.className = 'card-body';
 
+    const infoGroup = document.createElement('div');
+    infoGroup.className = 'card-info-group';
+
     const note = document.createElement('div');
     note.className = `card-note${item.note ? '' : ' is-empty'}`;
     note.textContent = item.note || '无手写备注';
@@ -236,7 +333,7 @@ function renderGrid() {
     ownerBtn.textContent = `用户: ${item.ownerId}`;
     ownerBtn.addEventListener('click', () => {
       state.ownerFilter = item.ownerId;
-      state.offset = 0;
+      state.page = 1;
       loadPolaroids();
     });
 
@@ -244,6 +341,7 @@ function renderGrid() {
     timeRow.textContent = `${formatTime(item.createdAt)} · ${formatBytes(item.fileSize)}`;
 
     meta.append(ownerBtn, timeRow);
+    infoGroup.append(note, meta);
 
     const actions = document.createElement('div');
     actions.className = 'card-actions';
@@ -251,7 +349,7 @@ function renderGrid() {
     const viewBtn = document.createElement('button');
     viewBtn.type = 'button';
     viewBtn.className = 'btn btn-ghost btn-sm';
-    viewBtn.textContent = '查看大图';
+    viewBtn.textContent = '查看';
     viewBtn.addEventListener('click', () => openPreview(item));
 
     const delBtn = document.createElement('button');
@@ -261,17 +359,100 @@ function renderGrid() {
     delBtn.addEventListener('click', () => handleDeleteOne(item));
 
     actions.append(viewBtn, delBtn);
-    body.append(note, meta, actions);
+    body.append(infoGroup, actions);
     card.append(media, body);
     els.grid.appendChild(card);
   }
+}
 
-  const totalPages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
-  const currentPage = Math.floor(state.offset / PAGE_SIZE) + 1;
-  els.pagination.hidden = totalPages <= 1;
-  els.pageInfo.textContent = `第 ${currentPage} / ${totalPages} 页（共 ${state.total} 条）`;
-  els.btnPrevPage.disabled = state.offset <= 0;
-  els.btnNextPage.disabled = state.offset + PAGE_SIZE >= state.total;
+function getMarqueeBaseSeconds() {
+  if (state.marqueeSpeed === 'slow') return 46;
+  if (state.marqueeSpeed === 'fast') return 18;
+  return 30;
+}
+
+function renderMarqueeWall() {
+  els.grid.hidden = true;
+  els.marqueeView.hidden = false;
+  els.marqueeLanes.innerHTML = '';
+  els.marqueeLanes.classList.toggle('is-paused', state.marqueePaused);
+  els.btnMarqueeToggle.textContent = state.marqueePaused ? '继续滚动' : '暂停滚动';
+
+  const laneCount = state.items.length >= 6 ? 3 : state.items.length >= 2 ? 2 : 1;
+  const buckets = Array.from({ length: laneCount }, () => []);
+  state.items.forEach((item, idx) => {
+    buckets[idx % laneCount].push(item);
+  });
+
+  const baseSec = getMarqueeBaseSeconds();
+
+  buckets.forEach((laneItems, laneIdx) => {
+    if (!laneItems.length) return;
+    // Repeat items until one half-track is wide enough for seamless looping on both mobile & desktop
+    const minCopies = Math.max(2, Math.ceil(8 / laneItems.length));
+    const singleHalf = [];
+    for (let c = 0; c < minCopies; c += 1) {
+      singleHalf.push(...laneItems);
+    }
+    const doubled = [...singleHalf, ...singleHalf];
+
+    const lane = document.createElement('div');
+    lane.className = `marquee-lane${laneIdx % 2 === 1 ? ' is-reverse' : ''}`;
+
+    const track = document.createElement('div');
+    track.className = 'marquee-track';
+    const duration = Math.round(baseSec * (1 + laneIdx * 0.14) * Math.max(0.8, singleHalf.length / 8));
+    track.style.setProperty('--marquee-duration', `${duration}s`);
+
+    for (const item of doubled) {
+      const cardBtn = document.createElement('button');
+      cardBtn.type = 'button';
+      cardBtn.className = 'marquee-polaroid';
+      cardBtn.addEventListener('click', () => openPreview(item));
+
+      const img = document.createElement('img');
+      img.src = item.imageUrl;
+      img.alt = item.note || '拍立得';
+      img.loading = 'lazy';
+
+      const cap = document.createElement('div');
+      cap.className = `marquee-caption${item.noteColor === 'gold' ? ' ink-gold' : ''}`;
+      cap.textContent = item.note || 'Merry Christmas';
+
+      const sub = document.createElement('div');
+      sub.className = 'marquee-sub';
+      sub.textContent = `${item.ownerId} · ${formatTime(item.createdAt)}`;
+
+      cardBtn.append(img, cap, sub);
+      track.appendChild(cardBtn);
+    }
+
+    lane.appendChild(track);
+    els.marqueeLanes.appendChild(lane);
+  });
+}
+
+function renderContent() {
+  state.selectedIds.clear();
+  updateSelectionUi();
+  syncViewTabs();
+  renderStatusBanner();
+
+  if (!state.items.length) {
+    els.grid.hidden = true;
+    els.marqueeView.hidden = true;
+    els.emptyState.hidden = false;
+    renderPagination();
+    return;
+  }
+
+  els.emptyState.hidden = true;
+  if (state.viewMode === 'marquee') {
+    renderMarqueeWall();
+  } else {
+    renderGridOrList();
+  }
+  renderPagination();
 }
 
 async function loadPolaroids() {
@@ -279,9 +460,10 @@ async function loadPolaroids() {
   state.loading = true;
   els.btnRefresh.disabled = true;
   try {
+    const offset = (state.page - 1) * state.pageSize;
     const qs = new URLSearchParams({
-      limit: String(PAGE_SIZE),
-      offset: String(state.offset)
+      limit: String(state.pageSize),
+      offset: String(offset)
     });
     if (state.query) qs.set('q', state.query);
     if (state.ownerFilter) qs.set('ownerId', state.ownerFilter);
@@ -290,13 +472,21 @@ async function loadPolaroids() {
     state.items = Array.isArray(data.items) ? data.items : [];
     state.total = Number(data.total) || 0;
 
+    const totalPages = Math.max(1, Math.ceil(state.total / state.pageSize));
+    if (state.page > totalPages && state.total > 0) {
+      state.page = totalPages;
+      state.loading = false;
+      els.btnRefresh.disabled = false;
+      return loadPolaroids();
+    }
+
     if (data.stats) {
       els.statTotal.textContent = String(data.stats.totalCount || 0);
       els.statOwners.textContent = String(data.stats.ownerCount || 0);
       els.statSize.textContent = formatBytes(data.stats.totalBytes || 0);
     }
 
-    renderGrid();
+    renderContent();
   } catch (err) {
     if (err.message !== 'Unauthorized') {
       showToast(err.message || '加载失败');
@@ -316,9 +506,6 @@ async function handleDeleteOne(item) {
     await adminFetch(`/admin/polaroids/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
     if (state.activePreviewItem?.id === item.id) closePreview();
     showToast('已删除拍立得');
-    if (state.items.length === 1 && state.offset > 0) {
-      state.offset = Math.max(0, state.offset - PAGE_SIZE);
-    }
     await loadPolaroids();
   } catch (err) {
     if (err.message !== 'Unauthorized') showToast(err.message || '删除失败');
@@ -339,9 +526,6 @@ async function handleBatchDelete() {
       body: JSON.stringify({ ids })
     });
     showToast(`已删除 ${res.deletedCount || ids.length} 张拍立得`);
-    if (ids.length >= state.items.length && state.offset > 0) {
-      state.offset = Math.max(0, state.offset - PAGE_SIZE);
-    }
     await loadPolaroids();
   } catch (err) {
     if (err.message !== 'Unauthorized') showToast(err.message || '批量删除失败');
@@ -390,7 +574,7 @@ els.btnRefresh.addEventListener('click', () => loadPolaroids());
 els.searchForm.addEventListener('submit', (e) => {
   e.preventDefault();
   state.query = els.searchInput.value.trim();
-  state.offset = 0;
+  state.page = 1;
   els.btnClearSearch.hidden = !state.query;
   loadPolaroids();
 });
@@ -398,9 +582,70 @@ els.searchForm.addEventListener('submit', (e) => {
 els.btnClearSearch.addEventListener('click', () => {
   els.searchInput.value = '';
   state.query = '';
-  state.offset = 0;
+  state.page = 1;
   els.btnClearSearch.hidden = true;
   loadPolaroids();
+});
+
+els.viewTabs.forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const nextView = tab.dataset.view;
+    if (!nextView || nextView === state.viewMode) return;
+    state.viewMode = nextView;
+    writePref(VIEW_PREF_KEY, nextView);
+    renderContent();
+  });
+});
+
+els.btnMarqueeToggle?.addEventListener('click', () => {
+  state.marqueePaused = !state.marqueePaused;
+  els.marqueeLanes.classList.toggle('is-paused', state.marqueePaused);
+  els.btnMarqueeToggle.textContent = state.marqueePaused ? '继续滚动' : '暂停滚动';
+});
+
+els.marqueeSpeed?.addEventListener('change', () => {
+  state.marqueeSpeed = els.marqueeSpeed.value;
+  if (state.viewMode === 'marquee' && state.items.length) {
+    renderMarqueeWall();
+  }
+});
+
+els.pageSizeSelect?.addEventListener('change', () => {
+  const nextSize = Number(els.pageSizeSelect.value) || 12;
+  state.pageSize = nextSize;
+  state.page = 1;
+  writePref(PAGE_SIZE_PREF_KEY, nextSize);
+  loadPolaroids();
+});
+
+els.btnFirstPage?.addEventListener('click', () => {
+  if (state.page <= 1) return;
+  state.page = 1;
+  loadPolaroids();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+els.btnPrevPage?.addEventListener('click', () => {
+  if (state.page <= 1) return;
+  state.page -= 1;
+  loadPolaroids();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+els.btnNextPage?.addEventListener('click', () => {
+  const totalPages = Math.max(1, Math.ceil(state.total / state.pageSize));
+  if (state.page >= totalPages) return;
+  state.page += 1;
+  loadPolaroids();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+els.btnLastPage?.addEventListener('click', () => {
+  const totalPages = Math.max(1, Math.ceil(state.total / state.pageSize));
+  if (state.page >= totalPages) return;
+  state.page = totalPages;
+  loadPolaroids();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
 els.chkSelectAll.addEventListener('change', () => {
@@ -418,16 +663,6 @@ els.chkSelectAll.addEventListener('change', () => {
 });
 
 els.btnBatchDelete.addEventListener('click', handleBatchDelete);
-
-els.btnPrevPage.addEventListener('click', () => {
-  state.offset = Math.max(0, state.offset - PAGE_SIZE);
-  loadPolaroids();
-});
-
-els.btnNextPage.addEventListener('click', () => {
-  state.offset += PAGE_SIZE;
-  loadPolaroids();
-});
 
 els.btnCloseModal.addEventListener('click', closePreview);
 els.previewModal.addEventListener('click', (e) => {
