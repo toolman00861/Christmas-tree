@@ -89,6 +89,7 @@ photoDrawer = new PhotoDrawer({
   },
   onPhotoCaptionUpdated: (photo) => {
     syncPolaroidCaption(photo);
+    photoDrawer.scheduleCaptionSync(photo);
     if (store.get('activeLightboxId') === photo.id) {
       lightboxModal?.syncPreview(photo);
     }
@@ -106,6 +107,7 @@ lightboxModal = new LightboxModal({
   },
   onPhotoCaptionUpdated: (photo) => {
     syncPolaroidCaption(photo);
+    photoDrawer.scheduleCaptionSync(photo);
     photoDrawer.render();
   },
   onDeletePhoto: (photoId) => {
@@ -195,8 +197,9 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Boot with demo Polaroid photos
+// Boot with demo Polaroid photos, then restore user's persisted CloudBase Polaroids if present
 photoDrawer.loadDemos();
+photoDrawer.hydratePersistedPhotos();
 
 // Re-render Polaroid textures once bundled webfonts finish loading
 document.fonts.ready.then(() => {

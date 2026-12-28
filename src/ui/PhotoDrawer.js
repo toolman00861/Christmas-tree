@@ -1,5 +1,13 @@
 import { MAX_PHOTOS } from '../state/AppStore.js';
 import { generateDemoPhotos } from '../data/presets.js';
+import {
+  compressImageElementToJpeg,
+  deletePolaroid,
+  fetchMyPolaroids,
+  loadRemoteImage,
+  updatePolaroid,
+  uploadPolaroid
+} from '../api/polaroidClient.js';
 
 function loadImageFile(file) {
   return new Promise((resolve, reject) => {
@@ -28,6 +36,7 @@ export class PhotoDrawer {
     this.inputPhotoFiles = document.getElementById('input-photo-files');
     this.btnResetDemos = document.getElementById('btn-reset-demos');
 
+    this._captionSyncTimers = new Map();
     this._bindEvents();
     this.store.on('change:photos', () => this.render());
   }
@@ -64,8 +73,13 @@ export class PhotoDrawer {
     });
 
     this.btnResetDemos?.addEventListener('click', () => {
+      const prev = this.store.get('photos') || [];
+      const remoteIds = prev.filter((p) => !p.isDemo && p.remoteId).map((p) => p.remoteId);
       this.loadDemos();
       this.toast?.show('已重置');
+      if (remoteIds.length) {
+        Promise.allSettled(remoteIds.map((id) => deletePolaroid(id))).catch(() => {});
+      }
     });
   }
 
@@ -79,6 +93,94 @@ export class PhotoDrawer {
     const demos = generateDemoPhotos();
     this.store.set({ photos: demos, hasUserPhotos: false });
     this.onPhotosChanged?.(demos, false);
+  }
+
+  async hydratePersistedPhotos() {
+    try {
+      const items = await fetchMyPolaroids();
+      if (!items.length) return false;
+
+      // If user already uploaded photos before hydration finished, keep their active session
+      if (this.store.get('hasUserPhotos')) return false;
+
+      const loaded = [];
+      for (const item of items.slice(0, MAX_PHOTOS)) {
+        try {
+          const img = await loadRemoteImage(item.imageUrl);
+          loaded.push({
+            id: item.id,
+            remoteId: item.id,
+            image: img,
+            previewUrl: item.imageUrl,
+            note: item.note || '',
+            noteColor: item.noteColor === 'black' ? 'black' : 'gold',
+            isDemo: false
+          });
+        } catch {
+          // Skip broken/deleted remote image gracefully
+        }
+      }
+
+      if (!loaded.length || this.store.get('hasUserPhotos')) return false;
+
+      this.store.set({ photos: loaded, hasUserPhotos: true });
+      this.onPhotosChanged?.(loaded, false);
+      return true;
+    } catch (err) {
+      console.warn('Failed to load persisted Polaroids:', err);
+      return false;
+    }
+  }
+
+  scheduleCaptionSync(photo) {
+    if (!photo || photo.isDemo) return;
+    if (!photo.remoteId) {
+      photo._pendingCaptionSync = true;
+      return;
+    }
+    const key = photo.remoteId;
+    const prevTimer = this._captionSyncTimers.get(key);
+    if (prevTimer) window.clearTimeout(prevTimer);
+
+    const timer = window.setTimeout(() => {
+      this._captionSyncTimers.delete(key);
+      updatePolaroid(key, {
+        note: photo.note || '',
+        noteColor: photo.noteColor === 'black' ? 'black' : 'gold'
+      }).catch((err) => {
+        console.warn('Failed to sync Polaroid caption:', err);
+      });
+    }, 500);
+
+    this._captionSyncTimers.set(key, timer);
+  }
+
+  async _persistPhotoInBackground(photo) {
+    try {
+      const { imageBase64, mimeType } = await compressImageElementToJpeg(photo.image);
+      const saved = await uploadPolaroid({
+        imageBase64,
+        mimeType,
+        note: photo.note || '',
+        noteColor: photo.noteColor === 'black' ? 'black' : 'gold'
+      });
+
+      // If the user already deleted this photo while uploading, clean up remote immediately
+      const stillPresent = (this.store.get('photos') || []).some((p) => p.id === photo.id);
+      if (!stillPresent) {
+        if (saved?.id) deletePolaroid(saved.id).catch(() => {});
+        return;
+      }
+
+      photo.remoteId = saved.id;
+      if (photo._pendingCaptionSync) {
+        photo._pendingCaptionSync = false;
+        this.scheduleCaptionSync(photo);
+      }
+    } catch (err) {
+      console.warn('Failed to persist Polaroid:', err);
+      this.toast?.show('云端保存失败，仅本次浏览有效');
+    }
   }
 
   async handleFiles(fileList) {
@@ -103,28 +205,35 @@ export class PhotoDrawer {
     }
 
     const batch = files.slice(0, remaining);
-    let added = 0;
+    const newlyAdded = [];
     for (const file of batch) {
       try {
         const { img, url } = await loadImageFile(file);
-        current.push({
+        const photo = {
           id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          remoteId: null,
           image: img,
           previewUrl: url,
           note: '',
           noteColor: 'gold',
           isDemo: false
-        });
-        added += 1;
+        };
+        current.push(photo);
+        newlyAdded.push(photo);
       } catch {
         this.toast?.show(`读取失败：${file.name}`);
       }
     }
 
-    if (added > 0) {
+    if (newlyAdded.length > 0) {
       this.store.set({ photos: current, hasUserPhotos });
       this.onPhotosChanged?.(current, true);
-      this.toast?.show(`已添加 ${added} 张`);
+      this.toast?.show(`已添加 ${newlyAdded.length} 张`);
+
+      // Persist uploaded Polaroids to CloudBase in the background
+      for (const photo of newlyAdded) {
+        this._persistPhotoInBackground(photo);
+      }
     }
   }
 
@@ -138,6 +247,17 @@ export class PhotoDrawer {
     }
     this.store.set({ photos: current });
     this.onPhotosChanged?.(current, false);
+
+    if (removed?.remoteId) {
+      const prevTimer = this._captionSyncTimers.get(removed.remoteId);
+      if (prevTimer) {
+        window.clearTimeout(prevTimer);
+        this._captionSyncTimers.delete(removed.remoteId);
+      }
+      deletePolaroid(removed.remoteId).catch((err) => {
+        console.warn('Failed to delete persisted Polaroid:', err);
+      });
+    }
   }
 
   render() {

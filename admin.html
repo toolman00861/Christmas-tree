@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>拍立得管理后台 · 记忆圣诞树</title>
+  </head>
+  <body>
+    <div id="login-view" class="login-shell">
+      <div class="login-card">
+        <div class="brand-badge">Christmas Memory Tree</div>
+        <h1>拍立得管理后台</h1>
+        <p class="login-sub">查看与管理用户持久存储的拍立得照片与备注</p>
+        <form id="login-form" class="login-form">
+          <label for="admin-password" class="field-label">管理员密码</label>
+          <input
+            id="admin-password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="请输入管理员密码"
+            required
+          />
+          <p id="login-error" class="form-error" hidden></p>
+          <button id="btn-login" type="submit" class="btn btn-primary btn-full">登录后台</button>
+        </form>
+        <a href="./index.html" class="back-link">← 返回圣诞树主页</a>
+      </div>
+    </div>
+
+    <div id="dashboard-view" class="dashboard-shell" hidden>
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-title">拍立得管理后台</span>
+          <a href="./index.html" class="topbar-link">打开圣诞树 ↗</a>
+        </div>
+        <div class="topbar-right">
+          <button id="btn-refresh" type="button" class="btn btn-ghost">刷新</button>
+          <button id="btn-logout" type="button" class="btn btn-ghost">退出登录</button>
+        </div>
+      </header>
+
+      <main class="main-wrap">
+        <section class="stats-grid" aria-label="数据概览">
+          <div class="stat-card">
+            <span class="stat-label">拍立得总数</span>
+            <strong id="stat-total" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">用户数</span>
+            <strong id="stat-owners" class="stat-value">0</strong>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">云存储占用</span>
+            <strong id="stat-size" class="stat-value">0 KB</strong>
+          </div>
+        </section>
+
+        <section class="toolbar">
+          <form id="search-form" class="search-form">
+            <input
+              id="search-input"
+              type="search"
+              placeholder="搜索手写备注或用户 ID…"
+              aria-label="搜索拍立得"
+            />
+            <button type="submit" class="btn btn-primary">搜索</button>
+            <button id="btn-clear-search" type="button" class="btn btn-ghost" hidden>清空</button>
+          </form>
+
+          <div class="batch-bar">
+            <label class="select-all-label">
+              <input id="chk-select-all" type="checkbox" />
+              <span>全选当前页</span>
+            </label>
+            <button id="btn-batch-delete" type="button" class="btn btn-danger" disabled>
+              删除选中 (<span id="selected-count">0</span>)
+            </button>
+          </div>
+        </section>
+
+        <div id="status-banner" class="status-banner" hidden></div>
+
+        <section id="polaroid-grid" class="polaroid-grid" aria-live="polite"></section>
+
+        <div id="empty-state" class="empty-state" hidden>
+          <p>暂无已存储的拍立得内容</p>
+        </div>
+
+        <nav id="pagination" class="pagination" hidden>
+          <button id="btn-prev-page" type="button" class="btn btn-ghost">上一页</button>
+          <span id="page-info" class="page-info">第 1 页</span>
+          <button id="btn-next-page" type="button" class="btn btn-ghost">下一页</button>
+        </nav>
+      </main>
+    </div>
+
+    <div id="preview-modal" class="modal-overlay" role="dialog" aria-modal="true" hidden>
+      <div class="modal-card">
+        <button id="btn-close-modal" type="button" class="modal-close" aria-label="关闭">✕</button>
+        <div class="modal-image-wrap">
+          <img id="modal-img" alt="拍立得大图预览" />
+        </div>
+        <div class="modal-meta">
+          <div class="modal-note" id="modal-note"></div>
+          <div class="modal-details" id="modal-details"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-modal-delete" type="button" class="btn btn-danger">删除这张拍立得</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="admin-toast" class="admin-toast" hidden></div>
+
+    <script type="module" src="/src/admin.js"></script>
+  </body>
+</html>
