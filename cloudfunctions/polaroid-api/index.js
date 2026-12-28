@@ -206,6 +206,23 @@ function getOwnerCredentials(req) {
   return { ownerId, ownerTokenHash: sha256Hex(ownerToken) };
 }
 
+function getClientIp(req) {
+  const candidates = [
+    req.headers['x-forwarded-for'],
+    req.headers['x-real-ip'],
+    req.headers['x-client-ip'],
+    req.headers['cf-connecting-ip'],
+    req.socket?.remoteAddress
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const first = String(raw).split(',')[0].trim();
+    if (!first) continue;
+    return first.replace(/^::ffff:/i, '').slice(0, 64);
+  }
+  return '';
+}
+
 function formatPolaroidRow(req, row, includeOwner = false) {
   const item = {
     id: row.id,
@@ -220,6 +237,7 @@ function formatPolaroidRow(req, row, includeOwner = false) {
   if (includeOwner) {
     item.ownerId = row.owner_id;
     item.storageKey = row.storage_key;
+    item.clientIp = row.client_ip || '';
   }
   return item;
 }
@@ -357,6 +375,7 @@ const server = http.createServer(async (req, res) => {
 
       const note = sanitizeNote(body.note);
       const noteColor = sanitizeColor(body.noteColor);
+      const clientIp = getClientIp(req);
       try {
         const { data } = await rdbFetch('', {
           method: 'POST',
@@ -368,7 +387,8 @@ const server = http.createServer(async (req, res) => {
             note,
             note_color: noteColor,
             file_size: buffer.length,
-            mime_type: mimeType
+            mime_type: mimeType,
+            client_ip: clientIp
           })
         });
         const row = Array.isArray(data) ? data[0] : data;
@@ -469,7 +489,7 @@ const server = http.createServer(async (req, res) => {
       const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
 
       const qs = new URLSearchParams({
-        select: 'id,owner_id,storage_key,note,note_color,file_size,mime_type,created_at,updated_at',
+        select: 'id,owner_id,storage_key,note,note_color,file_size,mime_type,client_ip,created_at,updated_at',
         order: 'created_at.desc',
         limit: String(limit),
         offset: String(offset)
@@ -480,7 +500,7 @@ const server = http.createServer(async (req, res) => {
       if (q) {
         const escaped = q.replace(/[%*,()]/g, '');
         if (escaped) {
-          qs.set('or', `(note.ilike.*${escaped}*,owner_id.ilike.*${escaped}*)`);
+          qs.set('or', `(note.ilike.*${escaped}*,owner_id.ilike.*${escaped}*,client_ip.ilike.*${escaped}*)`);
         }
       }
 

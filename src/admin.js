@@ -193,6 +193,7 @@ function openPreview(item) {
   els.modalNote.textContent = item.note ? `「${item.note}」` : '（无手写备注）';
   els.modalDetails.innerHTML = [
     `用户 ID：${item.ownerId}`,
+    `来源 IP：${item.clientIp || '未知'}`,
     `墨水样式：${item.noteColor === 'black' ? '墨黑' : '烫金'} · 体积：${formatBytes(item.fileSize)}`,
     `上传时间：${formatTime(item.createdAt)}`
   ].join('<br>');
@@ -337,10 +338,29 @@ function renderGridOrList() {
       loadPolaroids();
     });
 
+    const ipRow = document.createElement('button');
+    ipRow.type = 'button';
+    ipRow.className = 'owner-chip';
+    ipRow.style.color = 'rgba(245, 239, 227, 0.72)';
+    ipRow.title = item.clientIp ? '点击按该 IP 搜索' : '';
+    ipRow.textContent = `IP: ${item.clientIp || '未知'}`;
+    if (item.clientIp) {
+      ipRow.addEventListener('click', () => {
+        els.searchInput.value = item.clientIp;
+        state.query = item.clientIp;
+        state.page = 1;
+        els.btnClearSearch.hidden = false;
+        loadPolaroids();
+      });
+    } else {
+      ipRow.disabled = true;
+      ipRow.style.cursor = 'default';
+    }
+
     const timeRow = document.createElement('span');
     timeRow.textContent = `${formatTime(item.createdAt)} · ${formatBytes(item.fileSize)}`;
 
-    meta.append(ownerBtn, timeRow);
+    meta.append(ownerBtn, ipRow, timeRow);
     infoGroup.append(note, meta);
 
     const actions = document.createElement('div');
@@ -421,7 +441,7 @@ function renderMarqueeWall() {
 
       const sub = document.createElement('div');
       sub.className = 'marquee-sub';
-      sub.textContent = `${item.ownerId} · ${formatTime(item.createdAt)}`;
+      sub.textContent = `${item.clientIp || item.ownerId} · ${formatTime(item.createdAt)}`;
 
       cardBtn.append(img, cap, sub);
       track.appendChild(cardBtn);
