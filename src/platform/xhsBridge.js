@@ -81,7 +81,7 @@ export function formatXhsMediaError(errCode, errMsg, fallbackMsg) {
     return '请开启小红书相册权限后重试';
   }
   if (errCode === 15101) {
-    return '当前机型暂不支持保存该视频格式，可改存高清海报';
+    return '当前机型暂不支持保存该视频格式';
   }
   return fallbackMsg;
 }

@@ -2,26 +2,9 @@ import { pickSupportedMimeType } from '../video/VideoChoreographer.js';
 import {
   blobToCleanDataUrl,
   formatXhsMediaError,
-  getXhsBuildVersion,
-  isXhsClientVersionAtLeast,
   isXhsMiniTool,
   tryWriteXhsTempFile
 } from '../platform/xhsBridge.js';
-
-function isMobileWebView() {
-  const ua = navigator.userAgent || '';
-  return /Android|iPhone|iPad|iPod|XiaoHongShu|discover|MicroMessenger/i.test(ua);
-}
-
-function dataUrlToBlob(dataUrl) {
-  const [header, base64] = dataUrl.split(',');
-  const mime = header.match(/:(.*?);/)?.[1] || 'image/jpeg';
-  const bin = atob(base64);
-  const len = bin.length;
-  const arr = new Uint8Array(len);
-  for (let i = 0; i < len; i += 1) arr[i] = bin.charCodeAt(i);
-  return new Blob([arr], { type: mime });
-}
 
 function formatTimeMMSS(sec) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -65,7 +48,6 @@ export class RecordModal {
     this.exportPosterImg = document.getElementById('export-poster-img');
     this.exportSaveHint = document.getElementById('export-save-hint');
     this.btnRerecord = document.getElementById('btn-rerecord');
-    this.btnSavePoster = document.getElementById('btn-save-poster');
     this.btnDownloadVideo = document.getElementById('btn-download-video');
 
     this._saving = false;
@@ -157,11 +139,11 @@ export class RecordModal {
       this.openRecordModal();
     });
 
-    // If WebView fails to decode the recorded video blob, switch cleanly to the HD poster card
+    // If WebView fails to decode the recorded video blob, switch cleanly to the preview frame
     this.exportVideo?.addEventListener('error', () => {
       const lastExport = this.store.get('lastExport');
       if (!lastExport || !this.isExportOpen()) return;
-      this._showPosterPreview(lastExport, isXhsMiniTool() ? '' : '点击下方按钮保存视频或高清海报');
+      this._showPosterPreview(lastExport, isXhsMiniTool() ? '' : '点击下方按钮保存视频');
     });
 
     // Direct user-gesture click listener for saving video (required by XHS JS-MEDIA-001)
@@ -196,31 +178,28 @@ export class RecordModal {
                 this.exportSaveHint.hidden = true;
               }
             } else {
-              const msg = formatXhsMediaError(itemResult.errCode, itemResult.errMsg, '视频保存失败，可改存高清海报');
+              const msg = formatXhsMediaError(itemResult.errCode, itemResult.errMsg, '视频保存失败，请检查相册权限');
               this.toast?.show(msg);
               if (this.exportSaveHint) {
                 this.exportSaveHint.textContent = msg;
                 this.exportSaveHint.hidden = false;
               }
-              if (this.btnSavePoster && lastExport.posterDataUrl) this.btnSavePoster.hidden = false;
             }
           } else {
-            const msg = '当前小红书版本暂不支持直接存视频，请升级客户端或保存高清海报';
+            const msg = '当前小红书版本暂不支持直接存视频，请升级客户端后重试';
             this.toast?.show(msg);
             if (this.exportSaveHint) {
               this.exportSaveHint.textContent = msg;
               this.exportSaveHint.hidden = false;
             }
-            if (this.btnSavePoster && lastExport.posterDataUrl) this.btnSavePoster.hidden = false;
           }
         } catch (err) {
-          const msg = formatXhsMediaError(err?.errCode, err?.errMsg, '视频保存失败，可改存高清海报');
+          const msg = formatXhsMediaError(err?.errCode, err?.errMsg, '视频保存失败，请检查相册权限');
           this.toast?.show(msg);
           if (this.exportSaveHint) {
             this.exportSaveHint.textContent = msg;
             this.exportSaveHint.hidden = false;
           }
-          if (this.btnSavePoster && lastExport.posterDataUrl) this.btnSavePoster.hidden = false;
         } finally {
           this._saving = false;
           if (this.btnDownloadVideo) {
@@ -232,126 +211,19 @@ export class RecordModal {
       }
 
       const filename = `merry-christmas-${lastExport.aspect.replace(':', 'x')}.${lastExport.extension}`;
-      if (isMobileWebView()) {
-        const shared = await this._tryNativeShareFile(lastExport.blob, filename, lastExport.mimeType || 'video/mp4');
-        if (shared) return;
-      }
-
       try {
         const a = document.createElement('a');
         a.href = lastExport.url;
         a.download = filename;
         a.rel = 'noopener';
+        a.style.display = 'none';
         document.body.appendChild(a);
         a.click();
         a.remove();
+        this.toast?.show('已开始下载');
       } catch {
-        // ignore
+        this.toast?.show('下载失败，请稍后重试');
       }
-
-      if (isMobileWebView()) {
-        if (this.exportSaveHint) {
-          this.exportSaveHint.textContent = '若浏览器未自动下载，可点击「保存海报」或切换系统浏览器';
-          this.exportSaveHint.hidden = false;
-        }
-        if (this.btnSavePoster && lastExport.posterDataUrl) this.btnSavePoster.hidden = false;
-      } else {
-        this.toast?.show('已保存');
-      }
-    });
-
-    // Direct user-gesture click listener for saving poster image (required by XHS JS-MEDIA-001)
-    this.btnSavePoster?.addEventListener('click', async () => {
-      if (this._saving) return;
-      const lastExport = this.store.get('lastExport');
-      if (!lastExport?.posterDataUrl) return;
-
-      if (isXhsMiniTool()) {
-        const miniTool = window.xhs && window.xhs.miniTool;
-        this._saving = true;
-        const origLabel = this.btnSavePoster?.textContent || '保存海报';
-        if (this.btnSavePoster) {
-          this.btnSavePoster.disabled = true;
-          this.btnSavePoster.textContent = '保存中…';
-        }
-        try {
-          const tempPath = await tryWriteXhsTempFile(lastExport.posterDataUrl);
-          const imageRef = tempPath || lastExport.posterDataUrl;
-          const buildVersion = await getXhsBuildVersion();
-          const canUseSaveImage =
-            miniTool &&
-            typeof miniTool.saveImageToPhotosAlbum === 'function' &&
-            (buildVersion === null || isXhsClientVersionAtLeast(buildVersion, 9420));
-
-          if (canUseSaveImage) {
-            await miniTool.saveImageToPhotosAlbum({ filePath: imageRef });
-            this.toast?.show('海报已保存到相册');
-            if (this.exportSaveHint) {
-              this.exportSaveHint.textContent = '';
-              this.exportSaveHint.hidden = true;
-            }
-          } else if (miniTool && typeof miniTool.saveMediaToPhotosAlbum === 'function') {
-            const res = await miniTool.saveMediaToPhotosAlbum({
-              items: [{ type: 'image', filePath: imageRef }]
-            });
-            const itemResult = Array.isArray(res?.results) ? res.results[0] : null;
-            if (!itemResult || itemResult.errCode === 0) {
-              this.toast?.show('海报已保存到相册');
-              if (this.exportSaveHint) {
-                this.exportSaveHint.textContent = '';
-                this.exportSaveHint.hidden = true;
-              }
-            } else {
-              const msg = formatXhsMediaError(itemResult.errCode, itemResult.errMsg, '海报保存失败');
-              this.toast?.show(msg);
-              if (this.exportSaveHint) {
-                this.exportSaveHint.textContent = msg;
-                this.exportSaveHint.hidden = false;
-              }
-            }
-          } else {
-            const msg = '当前客户端版本过低，请升级小红书后保存';
-            this.toast?.show(msg);
-            if (this.exportSaveHint) {
-              this.exportSaveHint.textContent = msg;
-              this.exportSaveHint.hidden = false;
-            }
-          }
-        } catch (err) {
-          const msg = formatXhsMediaError(err?.errCode, err?.errMsg, '海报保存失败，请检查相册权限');
-          this.toast?.show(msg);
-          if (this.exportSaveHint) {
-            this.exportSaveHint.textContent = msg;
-            this.exportSaveHint.hidden = false;
-          }
-        } finally {
-          this._saving = false;
-          if (this.btnSavePoster) {
-            this.btnSavePoster.disabled = false;
-            this.btnSavePoster.textContent = origLabel;
-          }
-        }
-        return;
-      }
-
-      const blob = dataUrlToBlob(lastExport.posterDataUrl);
-      const filename = `merry-christmas-${lastExport.aspect.replace(':', 'x')}.jpg`;
-      if (isMobileWebView()) {
-        const shared = await this._tryNativeShareFile(blob, filename, 'image/jpeg');
-        if (shared) return;
-        this._showPosterPreview(lastExport, '长按上方贺卡图片即可保存到相册');
-        return;
-      }
-
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      this.toast?.show('已保存');
     });
   }
 
@@ -370,25 +242,6 @@ export class RecordModal {
       this.exportSaveHint.hidden = !hintText;
     }
     if (this.btnDownloadVideo) this.btnDownloadVideo.hidden = !result.blob;
-    if (this.btnSavePoster && result.posterDataUrl) this.btnSavePoster.hidden = false;
-  }
-
-  async _tryNativeShareFile(blob, filename, mimeType) {
-    if (typeof navigator.share !== 'function' || typeof File === 'undefined') return false;
-    try {
-      const file = new File([blob], filename, { type: mimeType });
-      if (typeof navigator.canShare === 'function' && !navigator.canShare({ files: [file] })) {
-        return false;
-      }
-      await navigator.share({
-        files: [file],
-        title: 'Merry Christmas'
-      });
-      return true;
-    } catch (err) {
-      if (err?.name === 'AbortError') return true;
-      return false;
-    }
   }
 
   openRecordModal() {
@@ -396,7 +249,7 @@ export class RecordModal {
     const hasRecorder = mimeInfo.engine !== 'none';
     if (!hasRecorder) {
       if (this.recordFormatNote) {
-        this.recordFormatNote.textContent = '当前环境仅支持预览与海报导出';
+        this.recordFormatNote.textContent = '当前浏览器暂不支持视频录制';
         this.recordFormatNote.hidden = false;
       }
       if (this.btnStartRecord) this.btnStartRecord.disabled = false;
@@ -495,7 +348,6 @@ export class RecordModal {
         } else {
           if (this.exportPosterImg) this.exportPosterImg.hidden = true;
           if (this.btnDownloadVideo) this.btnDownloadVideo.hidden = false;
-          if (this.btnSavePoster) this.btnSavePoster.hidden = !result.posterDataUrl;
 
           if (this.exportVideo) {
             this.exportVideo.hidden = false;
@@ -510,14 +362,9 @@ export class RecordModal {
           }
         }
       } else {
-        if (this.exportTitle) this.exportTitle.textContent = '贺卡已生成';
-        if (this.exportMeta) this.exportMeta.textContent = `${result.aspect} · 高清贺卡`;
-        this._showPosterPreview(
-          result,
-          isXhsMiniTool()
-            ? '当前设备暂不支持录屏，点击下方按钮保存高清海报'
-            : '当前环境不支持录屏，点击下方按钮保存高清海报'
-        );
+        if (this.exportTitle) this.exportTitle.textContent = '录制未完成';
+        if (this.exportMeta) this.exportMeta.textContent = `${result.aspect}`;
+        this._showPosterPreview(result, '当前浏览器暂不支持视频录制，请更换系统浏览器后重试');
       }
 
       if (this.exportModal) this.exportModal.hidden = false;

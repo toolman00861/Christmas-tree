@@ -12,6 +12,8 @@ export function pickSupportedMimeType() {
     return { mimeType: '', extension: 'mp4', label: '当前浏览器不支持录制', engine: 'none' };
   }
   const candidates = [
+    { mimeType: 'video/mp4;codecs=avc1.64002a,mp4a.40.2', extension: 'mp4', label: 'MP4', engine: 'mediarecorder' },
+    { mimeType: 'video/mp4;codecs=avc1.4d002a,mp4a.40.2', extension: 'mp4', label: 'MP4', engine: 'mediarecorder' },
     { mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', extension: 'mp4', label: 'MP4', engine: 'mediarecorder' },
     { mimeType: 'video/mp4;codecs=avc1,mp4a.40.2', extension: 'mp4', label: 'MP4', engine: 'mediarecorder' },
     { mimeType: 'video/mp4', extension: 'mp4', label: 'MP4', engine: 'mediarecorder' },
@@ -44,13 +46,20 @@ function easeOutCubic(t) {
 
 async function pickWebCodecsVideoConfig(width, height) {
   if (typeof VideoEncoder !== 'function' || typeof VideoFrame !== 'function') return null;
-  const codecs = ['avc1.4d0028', 'avc1.420028', 'avc1.42E01F', 'avc1.640028'];
+  const codecs = [
+    'avc1.64002a',
+    'avc1.640028',
+    'avc1.4d002a',
+    'avc1.4d0028',
+    'avc1.42002a',
+    'avc1.420028'
+  ];
   for (const codec of codecs) {
     const cfgWithAvc = {
       codec,
       width,
       height,
-      bitrate: 3_000_000,
+      bitrate: 12_000_000,
       framerate: FPS,
       avc: { format: 'avc' }
     };
@@ -65,7 +74,7 @@ async function pickWebCodecsVideoConfig(width, height) {
       codec,
       width,
       height,
-      bitrate: 3_000_000,
+      bitrate: 12_000_000,
       framerate: FPS
     };
     try {
@@ -117,6 +126,7 @@ export class VideoChoreographer {
 
   _drawOverlayTypography(ctx, width, height, elapsed, greeting, subtitle, theme) {
     const isPortrait = height > width;
+    const scale = (isPortrait ? width : height) / 720;
 
     // Soft cinema vignette around frame edges
     const vig = ctx.createRadialGradient(
@@ -135,10 +145,10 @@ export class VideoChoreographer {
     // Subtle film gold hairline frame during Act 3 & 4
     if (elapsed >= 6.6) {
       const frameAlpha = easeOutCubic((elapsed - 6.6) / 0.9) * 0.24;
-      const pad = isPortrait ? 26 : 22;
+      const pad = Math.round((isPortrait ? 26 : 22) * scale);
       ctx.save();
       ctx.strokeStyle = `rgba(243, 210, 139, ${frameAlpha.toFixed(3)})`;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.5 * scale;
       ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
       ctx.restore();
     }
@@ -148,22 +158,26 @@ export class VideoChoreographer {
       const p = easeOutCubic((elapsed - 6.8) / 1.25);
       const centerX = width * 0.5;
       const baseY = isPortrait ? height * 0.112 : height * 0.105;
-      const riseY = baseY + (1 - p) * 22;
+      const riseY = baseY + (1 - p) * 22 * scale;
 
       ctx.save();
       ctx.globalAlpha = p;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      let fontSize = isPortrait ? 86 : 74;
-      while (fontSize > 38) {
+      let fontSize = Math.round((isPortrait ? 86 : 74) * scale);
+      const minFontSize = Math.round(38 * scale);
+      const step = Math.max(2, Math.round(2 * scale));
+      while (fontSize > minFontSize) {
         ctx.font = `400 ${fontSize}px 'Great Vibes', 'LXGW WenKai Lite', 'Cormorant Garamond', Georgia, serif`;
         if (ctx.measureText(greeting).width <= width * 0.86) break;
-        fontSize -= 2;
+        fontSize -= step;
       }
 
       const [c0, c1, c2, c3] = theme.titleGradient;
-      const grad = ctx.createLinearGradient(centerX - 240, riseY - 30, centerX + 240, riseY + 30);
+      const gradHalfW = 240 * scale;
+      const gradHalfH = 30 * scale;
+      const grad = ctx.createLinearGradient(centerX - gradHalfW, riseY - gradHalfH, centerX + gradHalfW, riseY + gradHalfH);
       grad.addColorStop(0, c0);
       grad.addColorStop(0.35, c1);
       grad.addColorStop(0.55, c2);
@@ -176,8 +190,8 @@ export class VideoChoreographer {
       ctx.clip();
 
       ctx.shadowColor = 'rgba(243, 210, 139, 0.55)';
-      ctx.shadowBlur = 24;
-      ctx.shadowOffsetY = 2;
+      ctx.shadowBlur = 24 * scale;
+      ctx.shadowOffsetY = 2 * scale;
       ctx.fillStyle = grad;
       ctx.fillText(greeting, centerX, riseY);
       ctx.restore();
@@ -189,11 +203,11 @@ export class VideoChoreographer {
         ctx.globalAlpha = sp * 0.92;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const subSize = isPortrait ? 25 : 21;
+        const subSize = Math.round((isPortrait ? 25 : 21) * scale);
         ctx.font = `400 ${subSize}px 'Cormorant Garamond', 'LXGW WenKai Lite', 'Kaiti SC', 'STKaiti', 'Songti SC', serif`;
         ctx.fillStyle = '#fbf6ec';
         ctx.shadowColor = 'rgba(0,0,0,0.72)';
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 12 * scale;
         ctx.fillText(subtitle, centerX, riseY + fontSize * 0.78);
         ctx.restore();
       }
@@ -306,7 +320,7 @@ export class VideoChoreographer {
           timestamp: timestampUs,
           duration: frameDurationUs
         });
-        videoEncoder.encode(frame, { keyFrame: i % (FPS * 2) === 0 });
+        videoEncoder.encode(frame, { keyFrame: i % FPS === 0 });
         frame.close();
 
         if (onProgress) {
@@ -464,7 +478,7 @@ export class VideoChoreographer {
         }
       };
 
-      const preferredOpts = { videoBitsPerSecond: 2_800_000 };
+      const preferredOpts = { videoBitsPerSecond: 10_000_000 };
       if (mimeInfo.mimeType && mimeInfo.engine === 'mediarecorder') {
         preferredOpts.mimeType = mimeInfo.mimeType;
       }
@@ -603,10 +617,12 @@ export class VideoChoreographer {
     this.running = true;
     this._cancelled = false;
 
-    const width = aspect === '9:16' ? 720 : 1280;
-    const height = aspect === '9:16' ? 1280 : 720;
+    const width = aspect === '9:16' ? 1080 : 1920;
+    const height = aspect === '9:16' ? 1920 : 1080;
     this.canvas.width = width;
     this.canvas.height = height;
+    this.ctx.imageSmoothingEnabled = true;
+    this.ctx.imageSmoothingQuality = 'high';
 
     const textToLoad = `${greeting || ''}${subtitle || ''}`.trim();
     if (textToLoad && document.fonts?.load) {
